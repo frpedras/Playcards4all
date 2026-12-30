@@ -72,6 +72,7 @@ namespace Playcards4all.UI
         private RectTransform _discardRect;
         private RectTransform _handAreaRect;
         private RectTransform _handContentRect;
+        private GameObject _emptyHandCue;
         private RectTransform _dragLayerRect;
         private RectTransform _fxLayerRect;
         private RectTransform _overlayLayerRect;
@@ -494,12 +495,12 @@ namespace Playcards4all.UI
             toastShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.65f);
             toastShadow.effectDistance = new Vector2(0f, -2f);
 
-            // Rich curved depth shadow along the bottom edge so the hand zone feels grounded even when empty.
+            // Rich curved depth shadow rising right behind the fanned hand so the bottom feels grounded.
             Image handShadow = UiFactory.CreateRect("BottomHandShadow", _tableRoot.transform).gameObject.AddComponent<Image>();
             handShadow.sprite = ProceduralCardSprites.BottomHandShadow;
             handShadow.color = Color.white;
             handShadow.raycastTarget = false;
-            SetAnchors(handShadow.rectTransform, -0.05f, -0.10f, 1.05f, 0.260f);
+            SetAnchors(handShadow.rectTransform, -0.05f, -0.10f, 1.05f, 0.275f);
 
             // Floating Deck (left), frosted Action Log (middle), and Discard (right) directly over the sky backdrop.
             RectTransform pilesRow = UiFactory.CreateRect("PilesBar", _tableRoot.transform);
@@ -511,7 +512,9 @@ namespace Playcards4all.UI
 
             // Transparent bottom private hand area (no white tray) for fanned cards ("leque").
             _handAreaRect = UiFactory.CreateRect("HandArea", _tableRoot.transform);
-            SetAnchors(_handAreaRect, 0.02f, 0.008f, 0.98f, 0.224f);
+            SetAnchors(_handAreaRect, 0.02f, 0.004f, 0.98f, 0.224f);
+
+            BuildEmptyHandCue(_handAreaRect);
 
             _handContentRect = UiFactory.CreateRect("HandCards", _handAreaRect);
             UiFactory.Stretch(_handContentRect, 10f, 6f, 10f, 6f);
@@ -542,6 +545,42 @@ namespace Playcards4all.UI
 
             _overlayLayerRect = UiFactory.CreateRect("OverlayLayer", _tableRoot.transform);
             UiFactory.Stretch(_overlayLayerRect);
+        }
+
+        private void BuildEmptyHandCue(RectTransform parent)
+        {
+            RectTransform cueRoot = UiFactory.CreateRect("EmptyHandCue", parent);
+            UiFactory.Stretch(cueRoot);
+            _emptyHandCue = cueRoot.gameObject;
+
+            float[] offsetsX = { -46f, 0f, 46f };
+            float[] offsetsY = { -16f, -6f, -16f };
+            float[] angles = { 12f, 0f, -12f };
+            Vector2 ghostSize = new Vector2(106f, 148f);
+
+            for (int i = 0; i < 3; i++)
+            {
+                RectTransform slot = UiFactory.CreateRect($"GhostCard_{i}", cueRoot);
+                slot.anchorMin = new Vector2(0.5f, 0.5f);
+                slot.anchorMax = new Vector2(0.5f, 0.5f);
+                slot.sizeDelta = ghostSize;
+                slot.anchoredPosition = new Vector2(offsetsX[i], offsetsY[i]);
+                slot.localRotation = Quaternion.Euler(0f, 0f, angles[i]);
+
+                var fill = slot.gameObject.AddComponent<Image>();
+                fill.sprite = ProceduralCardSprites.RoundedPanel;
+                fill.type = Image.Type.Sliced;
+                fill.color = new Color(1f, 1f, 1f, 0.06f);
+                fill.raycastTarget = false;
+
+                RectTransform outlineRt = UiFactory.CreateRect("Outline", slot);
+                UiFactory.Stretch(outlineRt);
+                var outline = outlineRt.gameObject.AddComponent<Image>();
+                outline.sprite = ProceduralCardSprites.RoundedOutline;
+                outline.type = Image.Type.Sliced;
+                outline.color = new Color(1f, 1f, 1f, 0.26f);
+                outline.raycastTarget = false;
+            }
         }
 
         private void BuildActionLogPanel(RectTransform parent)
@@ -1743,7 +1782,13 @@ namespace Playcards4all.UI
             _handCardTargetPos.Clear();
             _handCardTargetAngle.Clear();
             PrivateCardDto[] hand = snapshot.myHand;
-            if (hand == null || hand.Length == 0)
+            bool hasCards = hand != null && hand.Length > 0;
+            if (_emptyHandCue != null)
+            {
+                _emptyHandCue.SetActive(!hasCards);
+            }
+
+            if (!hasCards)
             {
                 return;
             }
