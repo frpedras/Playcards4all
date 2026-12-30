@@ -2778,22 +2778,31 @@ namespace Playcards4all.UI
                 return;
             }
 
+            int count = _currentSnapshot.discardPile.Length;
             SendAction(new ActionRequestMessage { action = RoomActionType.SetDiscardBrowsing, boolValue = true });
 
-            RectTransform panel = CreateModalPanel("Discard Pile (Visible to Table)", 780f, 520f, () =>
+            RectTransform panel = CreateModalPanel($"Discard Pile  •  {count}", 880f, 455f, () =>
             {
                 SendAction(new ActionRequestMessage { action = RoomActionType.SetDiscardBrowsing, boolValue = false });
-            });
+            }, AppTheme.Coral);
+            RectTransform body = CreateModalBody(panel);
 
-            RectTransform scrollGo = UiFactory.CreateRect("Scroll", panel);
-            SetAnchors(scrollGo, 0.05f, 0.08f, 0.95f, 0.78f);
+            Image trayBorder = UiFactory.CreatePanel("DiscardTrayBorder", body, AppTheme.InsetBorder, true);
+            SetAnchors(trayBorder.rectTransform, 0f, 0.14f, 1f, 0.99f);
+
+            Image trayBg = UiFactory.CreatePanel("DiscardTrayBg", trayBorder.transform, AppTheme.InsetLight, true);
+            UiFactory.Stretch(trayBg.rectTransform, 3f, 3f, 3f, 3f);
+
+            RectTransform scrollGo = UiFactory.CreateRect("Scroll", trayBg.transform);
+            UiFactory.Stretch(scrollGo, 6f, 6f, 6f, 6f);
 
             var scroll = scrollGo.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal = true;
             scroll.vertical = false;
-            var viewportImg = scrollGo.gameObject.AddComponent<Image>();
-            viewportImg.color = new Color(0f, 0f, 0f, 0.20f);
-            scrollGo.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            scroll.decelerationRate = 0.12f;
+            scrollGo.gameObject.AddComponent<RectMask2D>();
+            var viewportRay = scrollGo.gameObject.AddComponent<Image>();
+            viewportRay.color = new Color(0f, 0f, 0f, 0.001f);
 
             RectTransform content = UiFactory.CreateRect("Content", scrollGo);
             content.anchorMin = new Vector2(0f, 0f);
@@ -2802,9 +2811,9 @@ namespace Playcards4all.UI
             content.offsetMin = Vector2.zero;
             content.offsetMax = Vector2.zero;
 
-            float spacing = 18f;
-            float itemWidth = 136f;
-            int count = _currentSnapshot.discardPile.Length;
+            float spacing = 20f;
+            float itemWidth = 152f;
+            float itemHeight = 212f;
             content.sizeDelta = new Vector2((count * (itemWidth + spacing)) + spacing, 0f);
             scroll.content = content;
             scroll.viewport = scrollGo;
@@ -2814,11 +2823,28 @@ namespace Playcards4all.UI
                 PublicCardDto dto = _currentSnapshot.discardPile[i];
                 int slot = (count - 1) - i;
                 var cardData = new CardData(-1, (Suit)dto.suit, (Rank)dto.rank);
-                RectTransform cardRt = UiFactory.CreateCardView($"DiscardItem_{dto.publicInstanceId}", content, cardData, true, new Vector2(itemWidth, 190f));
+                RectTransform cardRt = UiFactory.CreateCardView($"DiscardItem_{dto.publicInstanceId}", content, cardData, true, new Vector2(itemWidth, itemHeight));
                 cardRt.anchorMin = new Vector2(0f, 0.5f);
                 cardRt.anchorMax = new Vector2(0f, 0.5f);
                 cardRt.pivot = new Vector2(0f, 0.5f);
-                cardRt.anchoredPosition = new Vector2(spacing + (slot * (itemWidth + spacing)), 0f);
+                cardRt.anchoredPosition = new Vector2(spacing + (slot * (itemWidth + spacing)), -6f);
+
+                var cardShadow = cardRt.gameObject.AddComponent<Shadow>();
+                cardShadow.effectColor = new Color(0.05f, 0.16f, 0.30f, 0.25f);
+                cardShadow.effectDistance = new Vector2(0f, -5f);
+
+                if (slot == 0)
+                {
+                    Image topBadge = UiFactory.CreatePanel("TopBadge", cardRt, AppTheme.Gold, true);
+                    topBadge.raycastTarget = false;
+                    topBadge.rectTransform.anchorMin = new Vector2(0.5f, 1f);
+                    topBadge.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+                    topBadge.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                    topBadge.rectTransform.sizeDelta = new Vector2(76f, 28f);
+                    topBadge.rectTransform.anchoredPosition = new Vector2(0f, 4f);
+                    Text topTxt = UiFactory.CreateText("TopTxt", topBadge.transform, "TOP", 17, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    UiFactory.Stretch(topTxt.rectTransform);
+                }
 
                 var btn = cardRt.gameObject.AddComponent<Button>();
                 string id = dto.publicInstanceId;
@@ -2829,6 +2855,16 @@ namespace Playcards4all.UI
                     SendAction(new ActionRequestMessage { action = RoomActionType.SetDiscardBrowsing, boolValue = false });
                 });
             }
+
+            Text footer = UiFactory.CreateText(
+                "DiscardFooter",
+                body,
+                "Tap a card to take  •  Visible to table",
+                21,
+                AppTheme.InkMuted,
+                TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+            SetAnchors(footer.rectTransform, 0f, 0f, 1f, 0.12f);
         }
 
         private void OpenLoopbackTakeoverTester()
