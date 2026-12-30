@@ -87,6 +87,31 @@ namespace Playcards4all.UI
             return button;
         }
 
+        public static InputField CreateInputField(
+            string name,
+            Transform parent,
+            string placeholderText,
+            string initialValue,
+            int characterLimit = 16,
+            int fontSize = 26)
+        {
+            Image panel = CreatePanel(name, parent, new Color(0.04f, 0.14f, 0.10f, 0.95f), true);
+            var input = panel.gameObject.AddComponent<InputField>();
+            input.targetGraphic = panel;
+            input.characterLimit = characterLimit;
+
+            Text placeholder = CreateText("Placeholder", panel.transform, placeholderText, fontSize, new Color(0.70f, 0.78f, 0.74f, 0.65f), TextAnchor.MiddleLeft, FontStyle.Italic);
+            Stretch(placeholder.rectTransform, 20f, 6f, 20f, 6f);
+
+            Text text = CreateText("Text", panel.transform, initialValue ?? string.Empty, fontSize, Color.white, TextAnchor.MiddleLeft, FontStyle.Normal);
+            Stretch(text.rectTransform, 20f, 6f, 20f, 6f);
+
+            input.placeholder = placeholder;
+            input.textComponent = text;
+            input.text = initialValue ?? string.Empty;
+            return input;
+        }
+
         public static RectTransform CreateCardView(string name, Transform parent, CardData cardData, bool faceUp, Vector2 size)
         {
             RectTransform rt = CreateRect(name, parent);

@@ -68,7 +68,8 @@ namespace Playcards4all.UI
         private Vector2 _pendingCanonicalPos;
         private GameObject _activeModal;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        // Replaced by CardTableAppController as the default runtime entry point.
+        // Kept intact for standalone prototype reference.
         private static void EnsurePrototypeExists()
         {
             if (FindAnyObjectByType<TablePrototypeController>() != null)

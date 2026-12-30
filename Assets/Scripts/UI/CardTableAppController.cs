@@ -1,0 +1,1736 @@
+using System;
+using System.Collections.Generic;
+using Playcards4all.Cards;
+using Playcards4all.Networking;
+using Playcards4all.Rooms;
+using Playcards4all.Table;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace Playcards4all.UI
+{
+    // Main app controller driving both the Create/Join lobby and the Portrait 2D card table
+    // exclusively from privacy-filtered PlayerViewSnapshot messages.
+    public sealed class CardTableAppController : MonoBehaviour
+    {
+        private enum DragSource
+        {
+            None,
+            Hand,
+            Deck,
+            PlayArea,
+            Discard
+        }
+
+        private sealed class OpponentSeatView
+        {
+            public string PlayerId;
+            public string Username;
+            public int SeatIndex;
+            public RectTransform Root;
+        }
+
+        private static readonly Vector2 PlayCardSize = new Vector2(118f, 164f);
+        private static readonly Vector2 HandCardSize = new Vector2(142f, 196f);
+        private static readonly Vector2 PileSize = new Vector2(116f, 162f);
+
+        private LocalLoopbackHub _loopbackHub;
+        private HostRoomSession _hostSession;
+        private readonly List<ClientRoomSession> _guestSessions = new List<ClientRoomSession>();
+
+        private ClientRoomSession _activeGuestView;
+        private PlayerViewSnapshot _currentSnapshot;
+
+        private DeckConfig _lobbyDeckConfig = DeckConfig.Default;
+        private string _selectedHandCardId;
+        private string _lastNoticeShown;
+        private int _nextGuestNumber = 1;
+
+        private Canvas _canvas;
+        private RectTransform _safeRoot;
+        private GameObject _lobbyRoot;
+        private GameObject _tableRoot;
+
+        // Lobby UI references.
+        private InputField _usernameInput;
+        private InputField _joinCodeInput;
+        private Text _lobbyDeckSummaryText;
+        private Text _lobbyErrorText;
+        private Button _toggle8Btn;
+        private Button _toggle9Btn;
+        private Button _toggle10Btn;
+        private Button _jokersBtn;
+
+        // Table UI references.
+        private RectTransform _opponentsRoot;
+        private RectTransform _playAreaRect;
+        private RectTransform _deckRect;
+        private RectTransform _discardRect;
+        private RectTransform _handAreaRect;
+        private RectTransform _handContentRect;
+        private RectTransform _dragLayerRect;
+        private RectTransform _overlayLayerRect;
+
+        private Text _roomBadgeText;
+        private Text _deckBadgeText;
+        private Text _deckCountText;
+        private Text _discardCountText;
+        private Text _discardViewerBanner;
+        private Text _viewIndicatorText;
+        private Text _toastText;
+        private Button _hostMenuBtn;
+        private Button _addGuestBtn;
+        private Button _switchViewBtn;
+
+        private float _toastTimer;
+        private string _activeIncomingRequestId;
+
+        private readonly List<OpponentSeatView> _opponentViews = new List<OpponentSeatView>();
+        private readonly List<RectTransform> _spawnedPlayCards = new List<RectTransform>();
+        private readonly List<RectTransform> _spawnedHandCards = new List<RectTransform>();
+        private readonly List<float> _handCardTargetX = new List<float>();
+
+        private DragSource _dragSource = DragSource.None;
+        private string _dragCardId;
+        private int _dragHandSourceIndex = -1;
+        private RectTransform _dragGhost;
+        private CanvasGroup _hiddenSourceCanvasGroup;
+        private bool _dragOptionMenuActive;
+        private GameObject _activeModal;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void EnsureAppExists()
+        {
+            if (FindAnyObjectByType<CardTableAppController>() != null)
+            {
+                return;
+            }
+
+            var go = new GameObject("Playcards4allApp");
+            go.AddComponent<CardTableAppController>();
+        }
+
+        private void Awake()
+        {
+            EnsureEventSystem();
+            BuildShellUi();
+            BuildLobbyUi();
+            BuildTableUi();
+            ShowLobby();
+        }
+
+        private void Update()
+        {
+            _hostSession?.Tick();
+
+            for (int i = 0; i < _guestSessions.Count; i++)
+            {
+                _guestSessions[i].Tick();
+            }
+
+            if (_toastTimer > 0f)
+            {
+                _toastTimer -= Time.unscaledDeltaTime;
+                if (_toastTimer <= 0f && _toastText != null)
+                {
+                    _toastText.text = string.Empty;
+                }
+            }
+
+            AnimateHandCardPositions();
+        }
+
+        private void OnDestroy()
+        {
+            TeardownSessions();
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
+        }
+
+        private static void EnsureEventSystem()
+        {
+            if (FindAnyObjectByType<EventSystem>() != null)
+            {
+                return;
+            }
+
+            var esGo = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            DontDestroyOnLoad(esGo);
+        }
+
+        private void BuildShellUi()
+        {
+            var canvasGo = new GameObject("AppCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasGo.transform.SetParent(transform, false);
+
+            _canvas = canvasGo.GetComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            Image bg = UiFactory.CreatePanel("Background", canvasGo.transform, new Color(0.08f, 0.30f, 0.21f, 1f), false);
+            UiFactory.Stretch(bg.rectTransform);
+            bg.raycastTarget = false;
+
+            _safeRoot = UiFactory.CreateRect("SafeArea", canvasGo.transform);
+            UiFactory.Stretch(_safeRoot);
+            _safeRoot.gameObject.AddComponent<SafeAreaFitter>();
+        }
+
+        private void BuildLobbyUi()
+        {
+            _lobbyRoot = UiFactory.CreateRect("LobbyRoot", _safeRoot).gameObject;
+            UiFactory.Stretch((RectTransform)_lobbyRoot.transform);
+
+            Text title = UiFactory.CreateText("Title", _lobbyRoot.transform, "Playcards4all", 64, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.rectTransform.anchorMin = new Vector2(0.08f, 0.84f);
+            title.rectTransform.anchorMax = new Vector2(0.92f, 0.94f);
+            title.rectTransform.offsetMin = Vector2.zero;
+            title.rectTransform.offsetMax = Vector2.zero;
+
+            Text subtitle = UiFactory.CreateText(
+                "Subtitle",
+                _lobbyRoot.transform,
+                "The app provides the cards. You provide the rules.",
+                26,
+                new Color(0.84f, 0.94f, 0.87f, 0.9f),
+                TextAnchor.MiddleCenter,
+                FontStyle.Italic);
+            subtitle.rectTransform.anchorMin = new Vector2(0.08f, 0.79f);
+            subtitle.rectTransform.anchorMax = new Vector2(0.92f, 0.84f);
+            subtitle.rectTransform.offsetMin = Vector2.zero;
+            subtitle.rectTransform.offsetMax = Vector2.zero;
+
+            // Username section.
+            Image userCard = UiFactory.CreatePanel("UsernameCard", _lobbyRoot.transform, new Color(0.06f, 0.21f, 0.15f, 0.95f), true);
+            SetAnchors(userCard.rectTransform, 0.07f, 0.65f, 0.93f, 0.76f);
+
+            Text userLabel = UiFactory.CreateText("UserLabel", userCard.transform, "Your Name (1-16 chars)", 24, new Color(0.86f, 0.94f, 0.88f, 1f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(userLabel.rectTransform, 0.05f, 0.60f, 0.95f, 0.92f);
+
+            _usernameInput = UiFactory.CreateInputField("UsernameInput", userCard.transform, "Enter name...", "Host", 16, 30);
+            SetAnchors((RectTransform)_usernameInput.transform, 0.05f, 0.12f, 0.95f, 0.56f);
+
+            // Create room section.
+            Image createCard = UiFactory.CreatePanel("CreateCard", _lobbyRoot.transform, new Color(0.06f, 0.21f, 0.15f, 0.95f), true);
+            SetAnchors(createCard.rectTransform, 0.07f, 0.30f, 0.93f, 0.62f);
+
+            Text createHeader = UiFactory.CreateText("CreateHeader", createCard.transform, "Create Room", 32, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(createHeader.rectTransform, 0.05f, 0.80f, 0.60f, 0.95f);
+
+            _lobbyDeckSummaryText = UiFactory.CreateText("DeckSummary", createCard.transform, string.Empty, 24, new Color(1f, 0.88f, 0.42f, 1f), TextAnchor.MiddleRight, FontStyle.Bold);
+            SetAnchors(_lobbyDeckSummaryText.rectTransform, 0.46f, 0.80f, 0.95f, 0.95f);
+
+            _toggle8Btn = UiFactory.CreateButton("Toggle8", createCard.transform, "", new Color(0.18f, 0.28f, 0.24f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)_toggle8Btn.transform, 0.05f, 0.54f, 0.33f, 0.72f);
+            _toggle8Btn.onClick.AddListener(() =>
+            {
+                _lobbyDeckConfig.include8 = !_lobbyDeckConfig.include8;
+                RefreshLobbyDeckButtons();
+            });
+
+            _toggle9Btn = UiFactory.CreateButton("Toggle9", createCard.transform, "", new Color(0.18f, 0.28f, 0.24f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)_toggle9Btn.transform, 0.36f, 0.54f, 0.64f, 0.72f);
+            _toggle9Btn.onClick.AddListener(() =>
+            {
+                _lobbyDeckConfig.include9 = !_lobbyDeckConfig.include9;
+                RefreshLobbyDeckButtons();
+            });
+
+            _toggle10Btn = UiFactory.CreateButton("Toggle10", createCard.transform, "", new Color(0.18f, 0.28f, 0.24f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)_toggle10Btn.transform, 0.67f, 0.54f, 0.95f, 0.72f);
+            _toggle10Btn.onClick.AddListener(() =>
+            {
+                _lobbyDeckConfig.include10 = !_lobbyDeckConfig.include10;
+                RefreshLobbyDeckButtons();
+            });
+
+            _jokersBtn = UiFactory.CreateButton("ToggleJokers", createCard.transform, "", new Color(0.24f, 0.26f, 0.38f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)_jokersBtn.transform, 0.05f, 0.31f, 0.95f, 0.49f);
+            _jokersBtn.onClick.AddListener(() =>
+            {
+                _lobbyDeckConfig.jokerCount = (_lobbyDeckConfig.jokerCount + 1) % 3;
+                RefreshLobbyDeckButtons();
+            });
+
+            Button createBtn = UiFactory.CreateButton("CreateRoomBtn", createCard.transform, "Create Room", new Color(0.18f, 0.54f, 0.34f, 1f), Color.white, 30);
+            SetAnchors((RectTransform)createBtn.transform, 0.05f, 0.07f, 0.95f, 0.25f);
+            createBtn.onClick.AddListener(OnCreateRoomClicked);
+
+            // Join room section (uses active loopback host in Editor until iOS transport is plugged in).
+            Image joinCard = UiFactory.CreatePanel("JoinCard", _lobbyRoot.transform, new Color(0.06f, 0.21f, 0.15f, 0.95f), true);
+            SetAnchors(joinCard.rectTransform, 0.07f, 0.10f, 0.93f, 0.27f);
+
+            Text joinHeader = UiFactory.CreateText("JoinHeader", joinCard.transform, "Join Room (Local / iOS Soon)", 26, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(joinHeader.rectTransform, 0.05f, 0.65f, 0.95f, 0.92f);
+
+            _joinCodeInput = UiFactory.CreateInputField("JoinCodeInput", joinCard.transform, "Room code (e.g. K7P4)", string.Empty, 8, 28);
+            SetAnchors((RectTransform)_joinCodeInput.transform, 0.05f, 0.14f, 0.58f, 0.58f);
+
+            Button joinBtn = UiFactory.CreateButton("JoinRoomBtn", joinCard.transform, "Join", new Color(0.18f, 0.40f, 0.56f, 1f), Color.white, 26);
+            SetAnchors((RectTransform)joinBtn.transform, 0.62f, 0.14f, 0.95f, 0.58f);
+            joinBtn.onClick.AddListener(OnJoinRoomFromLobbyClicked);
+
+            _lobbyErrorText = UiFactory.CreateText("LobbyError", _lobbyRoot.transform, string.Empty, 24, new Color(1f, 0.55f, 0.48f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(_lobbyErrorText.rectTransform, 0.07f, 0.03f, 0.93f, 0.09f);
+
+            RefreshLobbyDeckButtons();
+        }
+
+        private void BuildTableUi()
+        {
+            _tableRoot = UiFactory.CreateRect("TableRoot", _safeRoot).gameObject;
+            UiFactory.Stretch((RectTransform)_tableRoot.transform);
+
+            // Top bar.
+            Image topBar = UiFactory.CreatePanel("TopBar", _tableRoot.transform, new Color(0.05f, 0.19f, 0.13f, 0.94f), true);
+            SetAnchors(topBar.rectTransform, 0.03f, 0.932f, 0.97f, 0.988f);
+
+            _roomBadgeText = UiFactory.CreateText("RoomBadge", topBar.transform, "Room ----", 23, new Color(1f, 0.88f, 0.42f, 1f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(_roomBadgeText.rectTransform, 0.03f, 0.50f, 0.42f, 0.96f);
+
+            _deckBadgeText = UiFactory.CreateText("DeckBadge", topBar.transform, "40 (No 8/9/10)", 19, new Color(0.86f, 0.94f, 0.88f, 1f), TextAnchor.MiddleLeft, FontStyle.Normal);
+            SetAnchors(_deckBadgeText.rectTransform, 0.03f, 0.06f, 0.44f, 0.52f);
+
+            Button gatherBtn = UiFactory.CreateButton("GatherBtn", topBar.transform, "Gather", new Color(0.62f, 0.32f, 0.18f, 1f), Color.white, 21);
+            SetAnchors((RectTransform)gatherBtn.transform, 0.45f, 0.16f, 0.70f, 0.84f);
+            gatherBtn.onClick.AddListener(OpenGatherConfirmModal);
+
+            _hostMenuBtn = UiFactory.CreateButton("MenuBtn", topBar.transform, "Room", new Color(0.18f, 0.36f, 0.48f, 1f), Color.white, 21);
+            SetAnchors((RectTransform)_hostMenuBtn.transform, 0.72f, 0.16f, 0.97f, 0.84f);
+            _hostMenuBtn.onClick.AddListener(OpenRoomMenuModal);
+
+            // Compact loopback test bar for testing multi-device privacy & takeover right inside Unity Editor.
+            Image testBar = UiFactory.CreatePanel("LoopbackTestBar", _tableRoot.transform, new Color(0.05f, 0.16f, 0.12f, 0.82f), true);
+            SetAnchors(testBar.rectTransform, 0.03f, 0.892f, 0.97f, 0.928f);
+
+            _viewIndicatorText = UiFactory.CreateText("ViewIndicator", testBar.transform, "View: Host", 19, new Color(0.85f, 0.95f, 0.88f, 1f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(_viewIndicatorText.rectTransform, 0.03f, 0f, 0.40f, 1f);
+
+            _addGuestBtn = UiFactory.CreateButton("AddGuestBtn", testBar.transform, "+ Guest", new Color(0.18f, 0.44f, 0.30f, 1f), Color.white, 19);
+            SetAnchors((RectTransform)_addGuestBtn.transform, 0.42f, 0.12f, 0.62f, 0.88f);
+            _addGuestBtn.onClick.AddListener(SpawnLoopbackGuest);
+
+            _switchViewBtn = UiFactory.CreateButton("SwitchViewBtn", testBar.transform, "Switch View", new Color(0.24f, 0.34f, 0.50f, 1f), Color.white, 19);
+            SetAnchors((RectTransform)_switchViewBtn.transform, 0.64f, 0.12f, 0.85f, 0.88f);
+            _switchViewBtn.onClick.AddListener(CycleActiveView);
+
+            Button testTakeoverBtn = UiFactory.CreateButton("TestTakeoverBtn", testBar.transform, "Takeover", new Color(0.48f, 0.28f, 0.22f, 1f), Color.white, 17);
+            SetAnchors((RectTransform)testTakeoverBtn.transform, 0.86f, 0.12f, 0.985f, 0.88f);
+            testTakeoverBtn.onClick.AddListener(OpenLoopbackTakeoverTester);
+
+            // Opponent seats area (supports up to 7 opponents in up to 2 compact rows).
+            _opponentsRoot = UiFactory.CreateRect("OpponentsRoot", _tableRoot.transform);
+            SetAnchors(_opponentsRoot, 0.03f, 0.785f, 0.97f, 0.886f);
+
+            // Discard viewer banner.
+            _discardViewerBanner = UiFactory.CreateText("DiscardViewerBanner", _tableRoot.transform, string.Empty, 22, new Color(1f, 0.86f, 0.35f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(_discardViewerBanner.rectTransform, 0.04f, 0.752f, 0.96f, 0.784f);
+
+            // Generous central play area.
+            Image felt = UiFactory.CreatePanel("PlayArea", _tableRoot.transform, new Color(0.11f, 0.37f, 0.26f, 0.92f), true);
+            _playAreaRect = felt.rectTransform;
+            SetAnchors(_playAreaRect, 0.03f, 0.286f, 0.97f, 0.750f);
+
+            Text hint = UiFactory.CreateText("PlayAreaHint", _playAreaRect, "PLAY AREA", 22, new Color(1f, 1f, 1f, 0.14f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(hint.rectTransform, 0.12f, 0.42f, 0.72f, 0.58f);
+
+            BuildDeckWidget(_playAreaRect);
+            BuildDiscardWidget(_playAreaRect);
+
+            // Toast message strip.
+            _toastText = UiFactory.CreateText("ToastText", _tableRoot.transform, string.Empty, 22, new Color(0.92f, 0.97f, 0.92f, 0.95f), TextAnchor.MiddleCenter, FontStyle.Italic);
+            SetAnchors(_toastText.rectTransform, 0.04f, 0.252f, 0.96f, 0.284f);
+
+            // Bottom private hand area.
+            Image handPanel = UiFactory.CreatePanel("HandArea", _tableRoot.transform, new Color(0.05f, 0.19f, 0.13f, 0.92f), true);
+            _handAreaRect = handPanel.rectTransform;
+            SetAnchors(_handAreaRect, 0.03f, 0.02f, 0.97f, 0.248f);
+
+            _handContentRect = UiFactory.CreateRect("HandCards", _handAreaRect);
+            UiFactory.Stretch(_handContentRect, 12f, 10f, 12f, 10f);
+
+            _dragLayerRect = UiFactory.CreateRect("DragLayer", _tableRoot.transform);
+            UiFactory.Stretch(_dragLayerRect);
+
+            _overlayLayerRect = UiFactory.CreateRect("OverlayLayer", _tableRoot.transform);
+            UiFactory.Stretch(_overlayLayerRect);
+        }
+
+        private void BuildDeckWidget(RectTransform parent)
+        {
+            RectTransform deckRt = UiFactory.CreateRect("DeckPile", parent);
+            _deckRect = deckRt;
+            deckRt.anchorMin = new Vector2(0.90f, 0.37f);
+            deckRt.anchorMax = new Vector2(0.90f, 0.37f);
+            deckRt.sizeDelta = PileSize;
+
+            var img = deckRt.gameObject.AddComponent<Image>();
+            img.sprite = ProceduralCardSprites.CardBack;
+
+            Image countPill = UiFactory.CreatePanel("DeckCountPill", deckRt, new Color(0f, 0f, 0f, 0.65f), true);
+            SetAnchors(countPill.rectTransform, 0.12f, -0.22f, 0.88f, -0.02f);
+            countPill.raycastTarget = false;
+
+            _deckCountText = UiFactory.CreateText("DeckCount", countPill.transform, "0", 20, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(_deckCountText.rectTransform);
+
+            var drag = deckRt.gameObject.AddComponent<CardDragWidget>();
+            drag.Clicked += eventData => SendAction(new ActionRequestMessage { action = RoomActionType.Draw });
+            drag.Held += eventData => OpenDeckMenu();
+            drag.DragStarted += data =>
+            {
+                if (_currentSnapshot == null || _currentSnapshot.deckCount <= 0)
+                {
+                    return;
+                }
+
+                StartDrag(DragSource.Deck, null, null, false, data.position, null);
+            };
+            drag.DragMoved += UpdateDragGhost;
+            drag.DragHeld += OnDragHeld;
+            drag.DragEnded += OnDragEnded;
+        }
+
+        private void BuildDiscardWidget(RectTransform parent)
+        {
+            RectTransform discardRt = UiFactory.CreateRect("DiscardPile", parent);
+            _discardRect = discardRt;
+            discardRt.anchorMin = new Vector2(0.90f, 0.65f);
+            discardRt.anchorMax = new Vector2(0.90f, 0.65f);
+            discardRt.sizeDelta = PileSize;
+
+            var placeholder = discardRt.gameObject.AddComponent<Image>();
+            placeholder.sprite = ProceduralCardSprites.RoundedPanel;
+            placeholder.type = Image.Type.Sliced;
+            placeholder.color = new Color(0.06f, 0.21f, 0.14f, 0.72f);
+
+            Image countPill = UiFactory.CreatePanel("DiscardCountPill", discardRt, new Color(0f, 0f, 0f, 0.65f), true);
+            SetAnchors(countPill.rectTransform, 0.08f, -0.22f, 0.92f, -0.02f);
+            countPill.raycastTarget = false;
+
+            _discardCountText = UiFactory.CreateText("DiscardCount", countPill.transform, "Disc: 0", 19, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(_discardCountText.rectTransform);
+
+            var drag = discardRt.gameObject.AddComponent<CardDragWidget>();
+            drag.Clicked += eventData => SendAction(new ActionRequestMessage { action = RoomActionType.TakeTopDiscardToHand });
+            drag.Held += eventData => OpenDiscardBrowser();
+            drag.DragStarted += data =>
+            {
+                if (_currentSnapshot == null || _currentSnapshot.discardPile == null || _currentSnapshot.discardPile.Length == 0)
+                {
+                    return;
+                }
+
+                PublicCardDto top = _currentSnapshot.discardPile[_currentSnapshot.discardPile.Length - 1];
+                CardData visible = new CardData(-1, (Suit)top.suit, (Rank)top.rank);
+                Transform topVisual = _discardRect.Find("TopDiscardVisual");
+                StartDrag(DragSource.Discard, top.publicInstanceId, visible, true, data.position, topVisual as RectTransform);
+            };
+            drag.DragMoved += UpdateDragGhost;
+            drag.DragHeld += OnDragHeld;
+            drag.DragEnded += OnDragEnded;
+        }
+
+        private void RefreshLobbyDeckButtons()
+        {
+            SetToggleButtonVisual(_toggle8Btn, "8s", _lobbyDeckConfig.include8);
+            SetToggleButtonVisual(_toggle9Btn, "9s", _lobbyDeckConfig.include9);
+            SetToggleButtonVisual(_toggle10Btn, "10s", _lobbyDeckConfig.include10);
+
+            Text jokerLabel = _jokersBtn.GetComponentInChildren<Text>();
+            if (jokerLabel != null)
+            {
+                jokerLabel.text = $"Jokers: {_lobbyDeckConfig.ClampedJokerCount} (tap to cycle)";
+            }
+
+            _lobbyDeckSummaryText.text = _lobbyDeckConfig.ToBadgeLabel();
+        }
+
+        private static void SetToggleButtonVisual(Button button, string name, bool enabled)
+        {
+            var img = button.GetComponent<Image>();
+            img.color = enabled ? new Color(0.18f, 0.52f, 0.34f, 1f) : new Color(0.20f, 0.24f, 0.23f, 1f);
+            Text label = button.GetComponentInChildren<Text>();
+            if (label != null)
+            {
+                label.text = enabled ? $"{name}: ON" : $"{name}: OFF";
+            }
+        }
+
+        private void OnCreateRoomClicked()
+        {
+            string rawName = _usernameInput != null ? _usernameInput.text : string.Empty;
+            if (!Players.PlayerState.IsValidUsername(rawName, out string error))
+            {
+                _lobbyErrorText.text = error;
+                return;
+            }
+
+            _lobbyErrorText.text = string.Empty;
+            TeardownSessions();
+
+            _loopbackHub = new LocalLoopbackHub();
+            var hostTransport = new LocalLoopbackTransport(_loopbackHub);
+            string roomCode = RoomCodeGenerator.Generate(4);
+
+            _hostSession = new HostRoomSession(hostTransport, roomCode, rawName, _lobbyDeckConfig);
+            _hostSession.HostSnapshotUpdated += OnHostSnapshotUpdated;
+            _hostSession.RoomClosed += reason =>
+            {
+                ShowLobby();
+                _lobbyErrorText.text = reason;
+            };
+            _hostSession.Start();
+
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            _activeGuestView = null;
+            ShowTable();
+        }
+
+        private void OnJoinRoomFromLobbyClicked()
+        {
+            _lobbyErrorText.text = "Use 'Create Room' + '+ Guest' for Editor testing. iOS Network.framework joins come next on Mac/Xcode.";
+        }
+
+        private void SpawnLoopbackGuest()
+        {
+            if (_hostSession == null || _loopbackHub == null)
+            {
+                return;
+            }
+
+            string[] sampleNames = { "Ana", "Bruno", "Carlos", "Diogo", "Eva", "Filipe", "Gabi" };
+            string name = sampleNames[(_nextGuestNumber - 1) % sampleNames.Length];
+            if (_hostSession.Table.FindPlayerByUsername(name) != null)
+            {
+                name = $"P{_nextGuestNumber}";
+            }
+
+            _nextGuestNumber++;
+            CreateLoopbackClientAndJoin(name, _hostSession.Table.RoomId, false);
+        }
+
+        private void CreateLoopbackClientAndJoin(string username, string roomId, bool autoConfirmTakeover)
+        {
+            var transport = new LocalLoopbackTransport(_loopbackHub);
+            var guest = new ClientRoomSession(transport);
+            _guestSessions.Add(guest);
+
+            guest.JoinResultReceived += result =>
+            {
+                if (result == null)
+                {
+                    return;
+                }
+
+                if (!result.success)
+                {
+                    if (result.requiresTakeoverConfirmation && autoConfirmTakeover)
+                    {
+                        guest.ConfirmTakeover(roomId, username);
+                        return;
+                    }
+
+                    ShowToast(result.error);
+                    if (_guestSessions.Contains(guest))
+                    {
+                        _guestSessions.Remove(guest);
+                        if (_activeGuestView == guest)
+                        {
+                            _activeGuestView = null;
+                            ApplySnapshot(_hostSession != null ? SnapshotBuilder.BuildForPlayer(_hostSession.Table, _hostSession.HostPlayer) : null);
+                        }
+                        guest.Dispose();
+                    }
+                    return;
+                }
+
+                ShowToast($"{username} connected.");
+            };
+
+            guest.SnapshotUpdated += snapshot =>
+            {
+                if (_activeGuestView == guest)
+                {
+                    ApplySnapshot(snapshot);
+                }
+            };
+
+            guest.Replaced += reason =>
+            {
+                ShowToast($"[{username}] {reason}");
+                RemoveGuestSession(guest);
+            };
+
+            guest.RoomEnded += reason =>
+            {
+                RemoveGuestSession(guest);
+            };
+
+            guest.ErrorReceived += err =>
+            {
+                if (_activeGuestView == guest)
+                {
+                    ShowToast(err);
+                }
+            };
+
+            guest.ConnectAndJoin(roomId, username);
+        }
+
+        private void RemoveGuestSession(ClientRoomSession guest)
+        {
+            _guestSessions.Remove(guest);
+            if (_activeGuestView == guest)
+            {
+                _activeGuestView = null;
+                if (_hostSession != null && _hostSession.IsActive)
+                {
+                    ApplySnapshot(SnapshotBuilder.BuildForPlayer(_hostSession.Table, _hostSession.HostPlayer));
+                }
+            }
+
+            guest.Dispose();
+        }
+
+        private void CycleActiveView()
+        {
+            if (_hostSession == null || _guestSessions.Count == 0)
+            {
+                ShowToast("Add a guest first (+ Guest).");
+                return;
+            }
+
+            CloseModal();
+            _selectedHandCardId = null;
+
+            if (_activeGuestView == null)
+            {
+                _activeGuestView = _guestSessions[0];
+            }
+            else
+            {
+                int idx = _guestSessions.IndexOf(_activeGuestView);
+                _activeGuestView = idx + 1 < _guestSessions.Count ? _guestSessions[idx + 1] : null;
+            }
+
+            if (_activeGuestView != null && _activeGuestView.LatestSnapshot != null)
+            {
+                ApplySnapshot(_activeGuestView.LatestSnapshot);
+            }
+            else
+            {
+                ApplySnapshot(SnapshotBuilder.BuildForPlayer(_hostSession.Table, _hostSession.HostPlayer));
+            }
+        }
+
+        private void OnHostSnapshotUpdated(PlayerViewSnapshot snapshot)
+        {
+            if (_activeGuestView == null)
+            {
+                ApplySnapshot(snapshot);
+            }
+        }
+
+        private void SendAction(ActionRequestMessage request)
+        {
+            if (_activeGuestView != null)
+            {
+                _activeGuestView.SendAction(request);
+            }
+            else
+            {
+                _hostSession?.ExecuteHostAction(request);
+            }
+        }
+
+        private void ApplySnapshot(PlayerViewSnapshot snapshot)
+        {
+            _currentSnapshot = snapshot;
+            if (snapshot == null)
+            {
+                return;
+            }
+
+            string myName = FindPlayerName(snapshot, snapshot.myPlayerId);
+            bool isHostView = _activeGuestView == null;
+
+            _roomBadgeText.text = $"Room {snapshot.roomId}";
+            _deckBadgeText.text = snapshot.deckConfig.ToBadgeLabel();
+            _deckCountText.text = snapshot.deckCount.ToString();
+            _discardCountText.text = $"Disc: {(snapshot.discardPile != null ? snapshot.discardPile.Length : 0)}";
+            _viewIndicatorText.text = isHostView ? $"View: {myName} (Host)" : $"View: {myName} (Guest)";
+            _hostMenuBtn.GetComponentInChildren<Text>().text = isHostView ? "Room" : "Leave";
+
+            RefreshDiscardTopVisual(snapshot);
+            RefreshDiscardViewerBanner(snapshot);
+            RefreshOpponentSeats(snapshot);
+            RefreshPlayAreaCards(snapshot);
+            RefreshHandCards(snapshot);
+
+            if (!string.IsNullOrEmpty(snapshot.noticeText) && snapshot.noticeText != _lastNoticeShown)
+            {
+                _lastNoticeShown = snapshot.noticeText;
+                ShowToast(snapshot.noticeText);
+            }
+
+            CheckIncomingRandomCardRequests(snapshot);
+        }
+
+        private void RefreshDiscardTopVisual(PlayerViewSnapshot snapshot)
+        {
+            Transform existing = _discardRect.Find("TopDiscardVisual");
+            if (existing != null)
+            {
+                Destroy(existing.gameObject);
+            }
+
+            if (snapshot.discardPile == null || snapshot.discardPile.Length == 0)
+            {
+                return;
+            }
+
+            PublicCardDto top = snapshot.discardPile[snapshot.discardPile.Length - 1];
+            var cardData = new CardData(-1, (Suit)top.suit, (Rank)top.rank);
+            RectTransform visual = UiFactory.CreateCardView("TopDiscardVisual", _discardRect, cardData, true, PileSize);
+            visual.SetAsFirstSibling();
+            visual.anchoredPosition = Vector2.zero;
+            visual.GetComponent<Image>().raycastTarget = false;
+        }
+
+        private void RefreshDiscardViewerBanner(PlayerViewSnapshot snapshot)
+        {
+            var viewers = new List<string>();
+            if (snapshot.players != null)
+            {
+                for (int i = 0; i < snapshot.players.Length; i++)
+                {
+                    if (snapshot.players[i].isBrowsingDiscard)
+                    {
+                        viewers.Add(snapshot.players[i].username);
+                    }
+                }
+            }
+
+            _discardViewerBanner.text = viewers.Count > 0
+                ? $"Viewing discard: {string.Join(", ", viewers)}"
+                : string.Empty;
+        }
+
+        private void RefreshOpponentSeats(PlayerViewSnapshot snapshot)
+        {
+            foreach (OpponentSeatView view in _opponentViews)
+            {
+                if (view.Root != null)
+                {
+                    Destroy(view.Root.gameObject);
+                }
+            }
+
+            _opponentViews.Clear();
+            if (snapshot.players == null)
+            {
+                return;
+            }
+
+            var opponents = new List<PlayerSummaryDto>();
+            for (int i = 0; i < snapshot.players.Length; i++)
+            {
+                if (snapshot.players[i].playerId != snapshot.myPlayerId)
+                {
+                    opponents.Add(snapshot.players[i]);
+                }
+            }
+
+            int count = opponents.Count;
+            if (count == 0)
+            {
+                return;
+            }
+
+            int topRowCount = count <= 4 ? count : Mathf.CeilToInt(count * 0.5f);
+            int bottomRowCount = count - topRowCount;
+
+            for (int i = 0; i < count; i++)
+            {
+                PlayerSummaryDto opp = opponents[i];
+                bool isTopRow = i < topRowCount;
+                int rowIndex = isTopRow ? i : i - topRowCount;
+                int rowCount = isTopRow ? topRowCount : bottomRowCount;
+
+                float xMin = rowIndex / (float)rowCount;
+                float xMax = (rowIndex + 1) / (float)rowCount;
+                float yMin = bottomRowCount == 0 ? 0.12f : (isTopRow ? 0.52f : 0.04f);
+                float yMax = bottomRowCount == 0 ? 0.88f : (isTopRow ? 0.96f : 0.48f);
+
+                Color seatColor = opp.isConnected
+                    ? new Color(0.06f, 0.21f, 0.15f, 0.95f)
+                    : new Color(0.24f, 0.19f, 0.18f, 0.85f);
+
+                Image seatBg = UiFactory.CreatePanel($"Seat_{opp.username}", _opponentsRoot, seatColor, true);
+                SetAnchors(seatBg.rectTransform, xMin + 0.01f, yMin, xMax - 0.01f, yMax);
+
+                string title = opp.isHost ? $"{opp.username} (H)" : opp.username;
+                Text nameTxt = UiFactory.CreateText("Name", seatBg.transform, title, 21, Color.white, TextAnchor.UpperCenter, FontStyle.Bold);
+                SetAnchors(nameTxt.rectTransform, 0.04f, 0.48f, 0.96f, 0.94f);
+
+                string status = opp.isBrowsingDiscard
+                    ? $"{opp.handCount} • Disc"
+                    : (opp.isConnected ? $"{opp.handCount} cards" : "Offline");
+                Text statusTxt = UiFactory.CreateText("Status", seatBg.transform, status, 17, new Color(0.84f, 0.93f, 0.86f, 1f), TextAnchor.LowerCenter);
+                SetAnchors(statusTxt.rectTransform, 0.04f, 0.06f, 0.96f, 0.50f);
+
+                var btn = seatBg.gameObject.AddComponent<Button>();
+                string targetId = opp.playerId;
+                string targetName = opp.username;
+                int handCount = opp.handCount;
+                btn.onClick.AddListener(() => OpenOpponentSeatMenu(targetId, targetName, handCount));
+
+                _opponentViews.Add(new OpponentSeatView
+                {
+                    PlayerId = opp.playerId,
+                    Username = opp.username,
+                    SeatIndex = opp.seatIndex,
+                    Root = seatBg.rectTransform
+                });
+            }
+        }
+
+        private void RefreshPlayAreaCards(PlayerViewSnapshot snapshot)
+        {
+            for (int i = 0; i < _spawnedPlayCards.Count; i++)
+            {
+                if (_spawnedPlayCards[i] != null)
+                {
+                    Destroy(_spawnedPlayCards[i].gameObject);
+                }
+            }
+
+            _spawnedPlayCards.Clear();
+            if (snapshot.playArea == null || snapshot.playArea.Length == 0)
+            {
+                return;
+            }
+
+            var ordered = new List<PublicCardDto>(snapshot.playArea);
+            ordered.Sort((a, b) => a.zIndex.CompareTo(b.zIndex));
+
+            Vector2 halfSize = _playAreaRect.rect.size * 0.5f;
+            if (halfSize.x <= 1f || halfSize.y <= 1f)
+            {
+                halfSize = new Vector2(460f, 400f);
+            }
+
+            int seatCount = GetEffectiveSeatCount(snapshot);
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                PublicCardDto dto = ordered[i];
+                bool showFace = dto.isFaceUp && dto.hasIdentity;
+                CardData cardData = showFace ? new CardData(-1, (Suit)dto.suit, (Rank)dto.rank) : null;
+
+                Vector2 viewerNorm = SeatLayoutMath.TableToViewer(dto.canonicalPosition, snapshot.mySeatIndex, seatCount);
+                RectTransform rt = UiFactory.CreateCardView($"PlayCard_{dto.publicInstanceId}", _playAreaRect, cardData, showFace, PlayCardSize);
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(
+                    viewerNorm.x * (halfSize.x - (PlayCardSize.x * 0.45f)),
+                    viewerNorm.y * (halfSize.y - (PlayCardSize.y * 0.45f)));
+
+                var drag = rt.gameObject.AddComponent<CardDragWidget>();
+                string id = dto.publicInstanceId;
+                drag.Clicked += eventData =>
+                {
+                    if (!showFace)
+                    {
+                        SendAction(new ActionRequestMessage
+                        {
+                            action = RoomActionType.FlipPlayAreaCard,
+                            publicInstanceId = id
+                        });
+                    }
+                };
+                drag.DragStarted += data => StartDrag(DragSource.PlayArea, id, showFace ? cardData : null, showFace, data.position, rt);
+                drag.DragMoved += UpdateDragGhost;
+                drag.DragHeld += OnDragHeld;
+                drag.DragEnded += OnDragEnded;
+
+                _spawnedPlayCards.Add(rt);
+            }
+        }
+
+        private void RefreshHandCards(PlayerViewSnapshot snapshot)
+        {
+            for (int i = 0; i < _spawnedHandCards.Count; i++)
+            {
+                if (_spawnedHandCards[i] != null)
+                {
+                    Destroy(_spawnedHandCards[i].gameObject);
+                }
+            }
+
+            _spawnedHandCards.Clear();
+            _handCardTargetX.Clear();
+            PrivateCardDto[] hand = snapshot.myHand;
+            if (hand == null || hand.Length == 0)
+            {
+                return;
+            }
+
+            float step = CalculateHandStep(hand.Length);
+            float startX = -((hand.Length - 1) * step) * 0.5f;
+
+            for (int i = 0; i < hand.Length; i++)
+            {
+                PrivateCardDto dto = hand[i];
+                bool selected = dto.publicInstanceId == _selectedHandCardId;
+                var cardData = new CardData(-1, (Suit)dto.suit, (Rank)dto.rank);
+
+                float slotX = startX + (i * step);
+                RectTransform rt = UiFactory.CreateCardView($"HandCard_{dto.publicInstanceId}", _handContentRect, cardData, true, HandCardSize);
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(slotX, selected ? 32f : 0f);
+
+                var drag = rt.gameObject.AddComponent<CardDragWidget>();
+                string id = dto.publicInstanceId;
+
+                drag.Clicked += eventData =>
+                {
+                    _selectedHandCardId = _selectedHandCardId == id ? null : id;
+                    RefreshHandCards(_currentSnapshot);
+                };
+                // Owner sees their own card face locally while dragging; nothing is sent over the network until drop,
+                // so other players never see the card identity unless it lands face-up.
+                drag.DragStarted += data => StartDrag(DragSource.Hand, id, cardData, true, data.position, rt);
+                drag.DragMoved += UpdateDragGhost;
+                drag.DragHeld += OnDragHeld;
+                drag.DragEnded += OnDragEnded;
+
+                _spawnedHandCards.Add(rt);
+                _handCardTargetX.Add(slotX);
+            }
+        }
+
+        private float CalculateHandStep(int count)
+        {
+            if (count <= 1)
+            {
+                return 0f;
+            }
+
+            float areaWidth = _handContentRect.rect.width > 10f ? _handContentRect.rect.width : 940f;
+            float maxStep = HandCardSize.x * 0.85f;
+            float minStep = HandCardSize.x * 0.34f;
+            return Mathf.Clamp((areaWidth - HandCardSize.x) / (count - 1), minStep, maxStep);
+        }
+
+        private void AnimateHandCardPositions()
+        {
+            int count = Mathf.Min(_spawnedHandCards.Count, _handCardTargetX.Count);
+            if (count == 0)
+            {
+                return;
+            }
+
+            float lerpT = 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime);
+            for (int i = 0; i < count; i++)
+            {
+                RectTransform rt = _spawnedHandCards[i];
+                if (rt == null)
+                {
+                    continue;
+                }
+
+                Vector2 pos = rt.anchoredPosition;
+                float targetX = _handCardTargetX[i];
+                if (Mathf.Abs(pos.x - targetX) > 0.25f)
+                {
+                    pos.x = Mathf.Lerp(pos.x, targetX, lerpT);
+                    rt.anchoredPosition = pos;
+                }
+            }
+        }
+
+        private void UpdateLiveHandReorderPreview(Vector2 screenPos)
+        {
+            if (_dragSource != DragSource.Hand || _dragHandSourceIndex < 0 || _spawnedHandCards.Count <= 1)
+            {
+                return;
+            }
+
+            int totalCount = _spawnedHandCards.Count;
+            if (!IsInside(_handAreaRect, screenPos))
+            {
+                // Close the gap neatly while dragging outside the hand toward the play area.
+                int remainingCount = totalCount - 1;
+                float step = CalculateHandStep(remainingCount);
+                float startX = -((remainingCount - 1) * step) * 0.5f;
+                int slot = 0;
+                for (int i = 0; i < totalCount; i++)
+                {
+                    if (i == _dragHandSourceIndex)
+                    {
+                        continue;
+                    }
+
+                    _handCardTargetX[i] = startX + (slot * step);
+                    slot++;
+                }
+
+                return;
+            }
+
+            int targetIndex = CalculateHandInsertIndex(screenPos);
+            float fullStep = CalculateHandStep(totalCount);
+            float fullStartX = -((totalCount - 1) * fullStep) * 0.5f;
+
+            // Match PlayerState.ReorderCard: remove source index, insert at target index.
+            int visualSlot = 0;
+            for (int i = 0; i < totalCount; i++)
+            {
+                if (i == _dragHandSourceIndex)
+                {
+                    continue;
+                }
+
+                if (visualSlot == targetIndex)
+                {
+                    visualSlot++;
+                }
+
+                _handCardTargetX[i] = fullStartX + (visualSlot * fullStep);
+                visualSlot++;
+            }
+        }
+
+        private void ResetHandCardTargets()
+        {
+            int count = _handCardTargetX.Count;
+            if (count == 0)
+            {
+                return;
+            }
+
+            float step = CalculateHandStep(count);
+            float startX = -((count - 1) * step) * 0.5f;
+            for (int i = 0; i < count; i++)
+            {
+                _handCardTargetX[i] = startX + (i * step);
+            }
+        }
+
+        private int FindHandIndexById(string publicInstanceId)
+        {
+            if (_currentSnapshot == null || _currentSnapshot.myHand == null || string.IsNullOrEmpty(publicInstanceId))
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < _currentSnapshot.myHand.Length; i++)
+            {
+                if (_currentSnapshot.myHand[i].publicInstanceId == publicInstanceId)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private void CheckIncomingRandomCardRequests(PlayerViewSnapshot snapshot)
+        {
+            if (snapshot.incomingRequests == null || snapshot.incomingRequests.Length == 0)
+            {
+                _activeIncomingRequestId = null;
+                return;
+            }
+
+            PendingRequestDto req = snapshot.incomingRequests[0];
+            if (_activeIncomingRequestId == req.requestId)
+            {
+                return;
+            }
+
+            _activeIncomingRequestId = req.requestId;
+            OpenIncomingRequestModal(req);
+        }
+
+        private void StartDrag(DragSource source, string cardId, CardData visibleCard, bool showFaceUp, Vector2 screenPos, RectTransform sourceVisual)
+        {
+            CloseModal();
+            RestoreHiddenSource();
+
+            _dragSource = source;
+            _dragCardId = cardId;
+            _dragHandSourceIndex = source == DragSource.Hand ? FindHandIndexById(cardId) : -1;
+            _dragOptionMenuActive = false;
+
+            if (sourceVisual != null)
+            {
+                // Keep GameObject active so EventSystem continues firing OnDrag/OnEndDrag.
+                var canvasGroup = sourceVisual.GetComponent<CanvasGroup>();
+                if (canvasGroup == null)
+                {
+                    canvasGroup = sourceVisual.gameObject.AddComponent<CanvasGroup>();
+                }
+
+                canvasGroup.alpha = 0f;
+                _hiddenSourceCanvasGroup = canvasGroup;
+            }
+
+            if (_dragGhost != null)
+            {
+                Destroy(_dragGhost.gameObject);
+            }
+
+            _dragGhost = UiFactory.CreateCardView("DragGhost", _dragLayerRect, visibleCard, showFaceUp, PlayCardSize);
+            _dragGhost.GetComponent<Image>().raycastTarget = false;
+            UpdateDragGhostPosition(screenPos);
+        }
+
+        private void UpdateDragGhost(PointerEventData data)
+        {
+            UpdateDragGhostPosition(data.position);
+            UpdateLiveHandReorderPreview(data.position);
+        }
+
+        private void UpdateDragGhostPosition(Vector2 screenPos)
+        {
+            if (_dragGhost == null)
+            {
+                return;
+            }
+
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_dragLayerRect, screenPos, _canvas.worldCamera, out Vector2 localPos);
+            _dragGhost.anchoredPosition = localPos;
+        }
+
+        private void OnDragHeld(PointerEventData data)
+        {
+            if (_dragOptionMenuActive || _dragSource == DragSource.None)
+            {
+                return;
+            }
+
+            if (IsInside(_deckRect, data.position) && (_dragSource == DragSource.Hand || _dragSource == DragSource.PlayArea))
+            {
+                _dragOptionMenuActive = true;
+                OpenDeckReturnModal(_dragSource, _dragCardId);
+                ClearDragVisual();
+                return;
+            }
+
+            if (IsInside(_playAreaRect, data.position) && !IsInside(_deckRect, data.position) && !IsInside(_discardRect, data.position))
+            {
+                if (_dragSource == DragSource.Hand || _dragSource == DragSource.Deck)
+                {
+                    _dragOptionMenuActive = true;
+                    Vector2 canonicalPos = ScreenToCanonicalPlayArea(data.position);
+                    OpenPlayFaceChoiceModal(_dragSource, _dragCardId, canonicalPos);
+                    ClearDragVisual();
+                }
+            }
+        }
+
+        private void OnDragEnded(PointerEventData data)
+        {
+            if (_dragOptionMenuActive)
+            {
+                _dragOptionMenuActive = false;
+                return;
+            }
+
+            DragSource source = _dragSource;
+            string cardId = _dragCardId;
+            ClearDragVisual();
+
+            if (source == DragSource.None || _currentSnapshot == null)
+            {
+                return;
+            }
+
+            if (source == DragSource.Deck)
+            {
+                foreach (OpponentSeatView seat in _opponentViews)
+                {
+                    if (IsInside(seat.Root, data.position))
+                    {
+                        SendAction(new ActionRequestMessage
+                        {
+                            action = RoomActionType.Deal,
+                            targetSeatIndex = seat.SeatIndex
+                        });
+                        return;
+                    }
+                }
+            }
+
+            if ((source == DragSource.Hand || source == DragSource.PlayArea) && IsInside(_deckRect, data.position))
+            {
+                _selectedHandCardId = null;
+                SendAction(new ActionRequestMessage
+                {
+                    action = source == DragSource.Hand ? RoomActionType.ReturnHandToDeck : RoomActionType.ReturnPlayAreaToDeck,
+                    publicInstanceId = cardId,
+                    boolValue = false
+                });
+                return;
+            }
+
+            if ((source == DragSource.Hand || source == DragSource.PlayArea) && IsInside(_discardRect, data.position))
+            {
+                _selectedHandCardId = null;
+                SendAction(new ActionRequestMessage
+                {
+                    action = source == DragSource.Hand ? RoomActionType.HandToDiscard : RoomActionType.PlayAreaToDiscard,
+                    publicInstanceId = cardId
+                });
+                return;
+            }
+
+            if (IsInside(_handAreaRect, data.position))
+            {
+                if (source == DragSource.Hand)
+                {
+                    SendAction(new ActionRequestMessage
+                    {
+                        action = RoomActionType.ReorderHand,
+                        publicInstanceId = cardId,
+                        targetIndex = CalculateHandInsertIndex(data.position)
+                    });
+                }
+                else if (source == DragSource.Deck)
+                {
+                    SendAction(new ActionRequestMessage { action = RoomActionType.Draw });
+                }
+                else if (source == DragSource.PlayArea)
+                {
+                    SendAction(new ActionRequestMessage { action = RoomActionType.PlayAreaToHand, publicInstanceId = cardId });
+                }
+                else if (source == DragSource.Discard)
+                {
+                    SendAction(new ActionRequestMessage { action = RoomActionType.TakeTopDiscardToHand });
+                }
+
+                return;
+            }
+
+            if (IsInside(_playAreaRect, data.position))
+            {
+                Vector2 canonicalPos = ScreenToCanonicalPlayArea(data.position);
+
+                if (source == DragSource.Hand)
+                {
+                    _selectedHandCardId = null;
+                    SendAction(new ActionRequestMessage
+                    {
+                        action = RoomActionType.HandToPlayArea,
+                        publicInstanceId = cardId,
+                        canonicalPosition = canonicalPos,
+                        boolValue = true
+                    });
+                }
+                else if (source == DragSource.Deck)
+                {
+                    SendAction(new ActionRequestMessage
+                    {
+                        action = RoomActionType.DeckToPlayArea,
+                        canonicalPosition = canonicalPos,
+                        boolValue = false
+                    });
+                }
+                else if (source == DragSource.PlayArea)
+                {
+                    SendAction(new ActionRequestMessage
+                    {
+                        action = RoomActionType.MovePlayAreaCard,
+                        publicInstanceId = cardId,
+                        canonicalPosition = canonicalPos
+                    });
+                }
+                else if (source == DragSource.Discard)
+                {
+                    SendAction(new ActionRequestMessage
+                    {
+                        action = RoomActionType.TakeTopDiscardToPlayArea,
+                        canonicalPosition = canonicalPos
+                    });
+                }
+            }
+        }
+
+        private void ClearDragVisual()
+        {
+            _dragSource = DragSource.None;
+            _dragCardId = null;
+            _dragHandSourceIndex = -1;
+            RestoreHiddenSource();
+            ResetHandCardTargets();
+
+            if (_dragGhost != null)
+            {
+                Destroy(_dragGhost.gameObject);
+                _dragGhost = null;
+            }
+        }
+
+        private void RestoreHiddenSource()
+        {
+            if (_hiddenSourceCanvasGroup != null)
+            {
+                _hiddenSourceCanvasGroup.alpha = 1f;
+                _hiddenSourceCanvasGroup = null;
+            }
+        }
+
+        private int CalculateHandInsertIndex(Vector2 screenPos)
+        {
+            int count = _currentSnapshot.myHand != null ? _currentSnapshot.myHand.Length : 0;
+            if (count <= 1)
+            {
+                return 0;
+            }
+
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_handContentRect, screenPos, _canvas.worldCamera, out Vector2 localPos);
+            float step = CalculateHandStep(count);
+            if (step <= 0.01f)
+            {
+                return 0;
+            }
+
+            float startX = -((count - 1) * step) * 0.5f;
+            return Mathf.Clamp(Mathf.RoundToInt((localPos.x - startX) / step), 0, count - 1);
+        }
+
+        private Vector2 ScreenToCanonicalPlayArea(Vector2 screenPos)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_playAreaRect, screenPos, _canvas.worldCamera, out Vector2 localPos);
+            Vector2 halfSize = _playAreaRect.rect.size * 0.5f;
+            Vector2 viewerNorm = new Vector2(
+                Mathf.Clamp(localPos.x / Mathf.Max(1f, halfSize.x - (PlayCardSize.x * 0.45f)), -0.95f, 0.95f),
+                Mathf.Clamp(localPos.y / Mathf.Max(1f, halfSize.y - (PlayCardSize.y * 0.45f)), -0.95f, 0.95f));
+
+            return SeatLayoutMath.ViewerToTable(viewerNorm, _currentSnapshot.mySeatIndex, GetEffectiveSeatCount(_currentSnapshot));
+        }
+
+        private static int GetEffectiveSeatCount(PlayerViewSnapshot snapshot)
+        {
+            int maxSeat = snapshot.mySeatIndex;
+            if (snapshot.players != null)
+            {
+                for (int i = 0; i < snapshot.players.Length; i++)
+                {
+                    if (snapshot.players[i].seatIndex > maxSeat)
+                    {
+                        maxSeat = snapshot.players[i].seatIndex;
+                    }
+                }
+            }
+
+            return Mathf.Max(2, maxSeat + 1);
+        }
+
+        private bool IsInside(RectTransform target, Vector2 screenPos)
+        {
+            return target != null && RectTransformUtility.RectangleContainsScreenPoint(target, screenPos, _canvas.worldCamera);
+        }
+
+        private void OpenPlayFaceChoiceModal(DragSource source, string cardId, Vector2 canonicalPos)
+        {
+            RectTransform panel = CreateModalPanel("Drop Face Option", 440f, 260f);
+
+            Button faceUpBtn = UiFactory.CreateButton("FaceUpBtn", panel, "Drop Face Up", new Color(0.18f, 0.48f, 0.34f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)faceUpBtn.transform, 0.08f, 0.42f, 0.92f, 0.68f);
+            faceUpBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                _selectedHandCardId = null;
+                SendAction(new ActionRequestMessage
+                {
+                    action = source == DragSource.Hand ? RoomActionType.HandToPlayArea : RoomActionType.DeckToPlayArea,
+                    publicInstanceId = cardId,
+                    canonicalPosition = canonicalPos,
+                    boolValue = true
+                });
+            });
+
+            Button faceDownBtn = UiFactory.CreateButton("FaceDownBtn", panel, "Drop Face Down", new Color(0.16f, 0.28f, 0.46f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)faceDownBtn.transform, 0.08f, 0.10f, 0.92f, 0.36f);
+            faceDownBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                _selectedHandCardId = null;
+                SendAction(new ActionRequestMessage
+                {
+                    action = source == DragSource.Hand ? RoomActionType.HandToPlayArea : RoomActionType.DeckToPlayArea,
+                    publicInstanceId = cardId,
+                    canonicalPosition = canonicalPos,
+                    boolValue = false
+                });
+            });
+        }
+
+        private void OpenDeckReturnModal(DragSource source, string cardId)
+        {
+            RectTransform panel = CreateModalPanel("Return Card to Deck", 440f, 260f);
+
+            Button topBtn = UiFactory.CreateButton("TopBtn", panel, "Return to Top", new Color(0.18f, 0.48f, 0.34f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)topBtn.transform, 0.08f, 0.42f, 0.92f, 0.68f);
+            topBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                _selectedHandCardId = null;
+                SendAction(new ActionRequestMessage
+                {
+                    action = source == DragSource.Hand ? RoomActionType.ReturnHandToDeck : RoomActionType.ReturnPlayAreaToDeck,
+                    publicInstanceId = cardId,
+                    boolValue = false
+                });
+            });
+
+            Button bottomBtn = UiFactory.CreateButton("BottomBtn", panel, "Return to Bottom", new Color(0.16f, 0.28f, 0.46f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)bottomBtn.transform, 0.08f, 0.10f, 0.92f, 0.36f);
+            bottomBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                _selectedHandCardId = null;
+                SendAction(new ActionRequestMessage
+                {
+                    action = source == DragSource.Hand ? RoomActionType.ReturnHandToDeck : RoomActionType.ReturnPlayAreaToDeck,
+                    publicInstanceId = cardId,
+                    boolValue = true
+                });
+            });
+        }
+
+        private void OpenDeckMenu()
+        {
+            RectTransform panel = CreateModalPanel("Deck Options", 420f, 220f);
+            Button shuffleBtn = UiFactory.CreateButton("ShuffleBtn", panel, "Shuffle Deck", new Color(0.18f, 0.48f, 0.34f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)shuffleBtn.transform, 0.08f, 0.26f, 0.92f, 0.62f);
+            shuffleBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                SendAction(new ActionRequestMessage { action = RoomActionType.ShuffleDeck });
+            });
+        }
+
+        private void OpenGatherConfirmModal()
+        {
+            RectTransform panel = CreateModalPanel("Gather & Shuffle All?", 500f, 240f);
+
+            Button yesBtn = UiFactory.CreateButton("ConfirmGather", panel, "Yes, Reset Round", new Color(0.66f, 0.26f, 0.18f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)yesBtn.transform, 0.08f, 0.24f, 0.56f, 0.58f);
+            yesBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                _selectedHandCardId = null;
+                SendAction(new ActionRequestMessage { action = RoomActionType.GatherAndShuffle });
+            });
+
+            Button cancelBtn = UiFactory.CreateButton("CancelGather", panel, "Cancel", new Color(0.26f, 0.30f, 0.33f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)cancelBtn.transform, 0.60f, 0.24f, 0.92f, 0.58f);
+            cancelBtn.onClick.AddListener(CloseModal);
+        }
+
+        private void OpenRoomMenuModal()
+        {
+            bool isHostView = _activeGuestView == null;
+            if (!isHostView)
+            {
+                RectTransform leavePanel = CreateModalPanel("Leave Room?", 440f, 220f);
+                Button leaveBtn = UiFactory.CreateButton("LeaveConfirm", leavePanel, "Leave (Drop Face-Down)", new Color(0.62f, 0.24f, 0.20f, 1f), Color.white, 22);
+                SetAnchors((RectTransform)leaveBtn.transform, 0.08f, 0.24f, 0.92f, 0.60f);
+                leaveBtn.onClick.AddListener(() =>
+                {
+                    CloseModal();
+                    SendAction(new ActionRequestMessage { action = RoomActionType.LeaveRoom });
+                });
+                return;
+            }
+
+            RectTransform panel = CreateModalPanel($"Host Room ({_currentSnapshot.roomId})", 520f, 340f);
+
+            Button regenBtn = UiFactory.CreateButton("RegenCode", panel, "Generate New Room Code", new Color(0.18f, 0.42f, 0.54f, 1f), Color.white, 23);
+            SetAnchors((RectTransform)regenBtn.transform, 0.08f, 0.48f, 0.92f, 0.68f);
+            regenBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                SendAction(new ActionRequestMessage
+                {
+                    action = RoomActionType.ChangeRoomId,
+                    roomId = RoomCodeGenerator.Generate(4)
+                });
+            });
+
+            Button endBtn = UiFactory.CreateButton("EndRoom", panel, "End Room & Return to Lobby", new Color(0.64f, 0.22f, 0.20f, 1f), Color.white, 23);
+            SetAnchors((RectTransform)endBtn.transform, 0.08f, 0.16f, 0.92f, 0.36f);
+            endBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                SendAction(new ActionRequestMessage { action = RoomActionType.EndRoom });
+            });
+        }
+
+        private void OpenOpponentSeatMenu(string targetPlayerId, string targetName, int handCount)
+        {
+            bool isHostView = _activeGuestView == null;
+            RectTransform panel = CreateModalPanel($"{targetName} ({handCount} cards)", 520f, isHostView ? 300f : 230f);
+
+            Button requestBtn = UiFactory.CreateButton("RequestCard", panel, "Request Random Card", new Color(0.18f, 0.44f, 0.56f, 1f), Color.white, 24);
+            SetAnchors((RectTransform)requestBtn.transform, 0.08f, isHostView ? 0.44f : 0.26f, 0.92f, isHostView ? 0.68f : 0.60f);
+            requestBtn.interactable = handCount > 0;
+            requestBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                SendAction(new ActionRequestMessage
+                {
+                    action = RoomActionType.RequestRandomCard,
+                    targetPlayerId = targetPlayerId
+                });
+                ShowToast($"Requested random card from {targetName} (switch view to answer).");
+            });
+
+            if (isHostView)
+            {
+                Button kickBtn = UiFactory.CreateButton("KickPlayer", panel, "Remove Player (Drop Face-Down)", new Color(0.60f, 0.24f, 0.20f, 1f), Color.white, 21);
+                SetAnchors((RectTransform)kickBtn.transform, 0.08f, 0.14f, 0.92f, 0.38f);
+                kickBtn.onClick.AddListener(() =>
+                {
+                    CloseModal();
+                    SendAction(new ActionRequestMessage
+                    {
+                        action = RoomActionType.KickPlayer,
+                        targetPlayerId = targetPlayerId
+                    });
+                });
+            }
+        }
+
+        private void OpenIncomingRequestModal(PendingRequestDto req)
+        {
+            RectTransform panel = CreateModalPanel($"{req.requesterUsername} wants 1 random card", 560f, 250f);
+
+            Button yesBtn = UiFactory.CreateButton("AcceptReq", panel, "Yes", new Color(0.18f, 0.50f, 0.34f, 1f), Color.white, 26);
+            SetAnchors((RectTransform)yesBtn.transform, 0.08f, 0.22f, 0.47f, 0.56f);
+            yesBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                _activeIncomingRequestId = null;
+                SendAction(new ActionRequestMessage
+                {
+                    action = RoomActionType.RespondRandomCardRequest,
+                    requestId = req.requestId,
+                    boolValue = true
+                });
+            });
+
+            Button noBtn = UiFactory.CreateButton("DeclineReq", panel, "No", new Color(0.60f, 0.22f, 0.22f, 1f), Color.white, 26);
+            SetAnchors((RectTransform)noBtn.transform, 0.53f, 0.22f, 0.92f, 0.56f);
+            noBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                _activeIncomingRequestId = null;
+                SendAction(new ActionRequestMessage
+                {
+                    action = RoomActionType.RespondRandomCardRequest,
+                    requestId = req.requestId,
+                    boolValue = false
+                });
+            });
+        }
+
+        private void OpenDiscardBrowser()
+        {
+            if (_currentSnapshot == null || _currentSnapshot.discardPile == null || _currentSnapshot.discardPile.Length == 0)
+            {
+                ShowToast("Discard pile is empty.");
+                return;
+            }
+
+            SendAction(new ActionRequestMessage { action = RoomActionType.SetDiscardBrowsing, boolValue = true });
+
+            RectTransform panel = CreateModalPanel("Discard Pile (Visible to Table)", 780f, 520f, () =>
+            {
+                SendAction(new ActionRequestMessage { action = RoomActionType.SetDiscardBrowsing, boolValue = false });
+            });
+
+            RectTransform scrollGo = UiFactory.CreateRect("Scroll", panel);
+            SetAnchors(scrollGo, 0.05f, 0.08f, 0.95f, 0.78f);
+
+            var scroll = scrollGo.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = true;
+            scroll.vertical = false;
+            var viewportImg = scrollGo.gameObject.AddComponent<Image>();
+            viewportImg.color = new Color(0f, 0f, 0f, 0.20f);
+            scrollGo.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+
+            RectTransform content = UiFactory.CreateRect("Content", scrollGo);
+            content.anchorMin = new Vector2(0f, 0f);
+            content.anchorMax = new Vector2(0f, 1f);
+            content.pivot = new Vector2(0f, 0.5f);
+            content.offsetMin = Vector2.zero;
+            content.offsetMax = Vector2.zero;
+
+            float spacing = 18f;
+            float itemWidth = 136f;
+            int count = _currentSnapshot.discardPile.Length;
+            content.sizeDelta = new Vector2((count * (itemWidth + spacing)) + spacing, 0f);
+            scroll.content = content;
+            scroll.viewport = scrollGo;
+
+            for (int i = count - 1; i >= 0; i--)
+            {
+                PublicCardDto dto = _currentSnapshot.discardPile[i];
+                int slot = (count - 1) - i;
+                var cardData = new CardData(-1, (Suit)dto.suit, (Rank)dto.rank);
+                RectTransform cardRt = UiFactory.CreateCardView($"DiscardItem_{dto.publicInstanceId}", content, cardData, true, new Vector2(itemWidth, 190f));
+                cardRt.anchorMin = new Vector2(0f, 0.5f);
+                cardRt.anchorMax = new Vector2(0f, 0.5f);
+                cardRt.pivot = new Vector2(0f, 0.5f);
+                cardRt.anchoredPosition = new Vector2(spacing + (slot * (itemWidth + spacing)), 0f);
+
+                var btn = cardRt.gameObject.AddComponent<Button>();
+                string id = dto.publicInstanceId;
+                btn.onClick.AddListener(() =>
+                {
+                    CloseModal();
+                    SendAction(new ActionRequestMessage { action = RoomActionType.TakeDiscardCardToHand, publicInstanceId = id });
+                    SendAction(new ActionRequestMessage { action = RoomActionType.SetDiscardBrowsing, boolValue = false });
+                });
+            }
+        }
+
+        private void OpenLoopbackTakeoverTester()
+        {
+            if (_hostSession == null)
+            {
+                return;
+            }
+
+            RectTransform panel = CreateModalPanel("Test Seat Takeover", 520f, 300f);
+            InputField nameField = UiFactory.CreateInputField("TakeoverName", panel, "Username to take over...", string.Empty, 16, 26);
+            SetAnchors((RectTransform)nameField.transform, 0.08f, 0.44f, 0.92f, 0.68f);
+
+            Button goBtn = UiFactory.CreateButton("ConfirmTakeover", panel, "Confirm Takeover (New Device)", new Color(0.58f, 0.28f, 0.20f, 1f), Color.white, 22);
+            SetAnchors((RectTransform)goBtn.transform, 0.08f, 0.14f, 0.92f, 0.36f);
+            goBtn.onClick.AddListener(() =>
+            {
+                string targetName = nameField.text;
+                CloseModal();
+                CreateLoopbackClientAndJoin(targetName, _hostSession.Table.RoomId, true);
+            });
+        }
+
+        private RectTransform CreateModalPanel(string title, float width, float height, Action onClose = null)
+        {
+            CloseModal();
+
+            Image dim = UiFactory.CreatePanel("ModalBackdrop", _overlayLayerRect, new Color(0f, 0f, 0f, 0.55f), false);
+            UiFactory.Stretch(dim.rectTransform);
+            var backdropBtn = dim.gameObject.AddComponent<Button>();
+            backdropBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                onClose?.Invoke();
+            });
+
+            Image panel = UiFactory.CreatePanel("ModalPanel", dim.transform, new Color(0.08f, 0.22f, 0.16f, 0.98f), true);
+            panel.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            panel.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            panel.rectTransform.sizeDelta = new Vector2(width, height);
+
+            Text titleText = UiFactory.CreateText("Title", panel.transform, title, 26, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(titleText.rectTransform, 0.05f, 0.72f, 0.95f, 0.95f);
+
+            _activeModal = dim.gameObject;
+            return panel.rectTransform;
+        }
+
+        private void CloseModal()
+        {
+            if (_activeModal != null)
+            {
+                Destroy(_activeModal);
+                _activeModal = null;
+            }
+        }
+
+        private void ShowLobby()
+        {
+            CloseModal();
+            ClearDragVisual();
+            _lobbyRoot.SetActive(true);
+            _tableRoot.SetActive(false);
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
+        }
+
+        private void ShowTable()
+        {
+            CloseModal();
+            _lobbyRoot.SetActive(false);
+            _tableRoot.SetActive(true);
+        }
+
+        private void TeardownSessions()
+        {
+            for (int i = 0; i < _guestSessions.Count; i++)
+            {
+                _guestSessions[i].Dispose();
+            }
+
+            _guestSessions.Clear();
+            _activeGuestView = null;
+
+            if (_hostSession != null)
+            {
+                _hostSession.Dispose();
+                _hostSession = null;
+            }
+
+            _loopbackHub = null;
+            _currentSnapshot = null;
+            _selectedHandCardId = null;
+            _activeIncomingRequestId = null;
+            _nextGuestNumber = 1;
+        }
+
+        private static string FindPlayerName(PlayerViewSnapshot snapshot, string playerId)
+        {
+            if (snapshot.players != null)
+            {
+                for (int i = 0; i < snapshot.players.Length; i++)
+                {
+                    if (snapshot.players[i].playerId == playerId)
+                    {
+                        return snapshot.players[i].username;
+                    }
+                }
+            }
+
+            return "Player";
+        }
+
+        private void ShowToast(string message)
+        {
+            if (_toastText != null)
+            {
+                _toastText.text = message;
+                _toastTimer = 2.8f;
+            }
+        }
+
+        private static void SetAnchors(RectTransform rt, float xMin, float yMin, float xMax, float yMax)
+        {
+            rt.anchorMin = new Vector2(xMin, yMin);
+            rt.anchorMax = new Vector2(xMax, yMax);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+    }
+}
