@@ -102,6 +102,70 @@ namespace Playcards4all.UI
             return button;
         }
 
+        public static Button CreateIconButton(
+            string name,
+            Transform parent,
+            Sprite iconSprite,
+            Color background,
+            Color iconColor,
+            float iconPadding = 12f)
+        {
+            Color lipColor = Color.Lerp(background, Color.black, 0.30f);
+            Image lip = CreatePanel(name, parent, lipColor, true);
+            var button = lip.gameObject.AddComponent<Button>();
+
+            Image face = CreatePanel("Face", lip.transform, background, true);
+            Stretch(face.rectTransform, 0f, 7f, 0f, 0f);
+            face.raycastTarget = false;
+
+            Image gloss = CreatePanel("Gloss", face.transform, new Color(1f, 1f, 1f, 0.24f), true);
+            gloss.rectTransform.anchorMin = new Vector2(0.05f, 0.54f);
+            gloss.rectTransform.anchorMax = new Vector2(0.95f, 0.94f);
+            gloss.rectTransform.offsetMin = Vector2.zero;
+            gloss.rectTransform.offsetMax = Vector2.zero;
+            gloss.raycastTarget = false;
+
+            button.targetGraphic = face;
+
+            ColorBlock colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.06f, 1.06f, 1.06f, 1f);
+            colors.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
+            colors.disabledColor = new Color(1f, 1f, 1f, 0.50f);
+            button.colors = colors;
+
+            RectTransform iconRt = CreateRect("Icon", face.transform);
+            Stretch(iconRt, iconPadding, iconPadding, iconPadding, iconPadding);
+            var iconImg = iconRt.gameObject.AddComponent<Image>();
+            iconImg.sprite = iconSprite;
+            iconImg.color = iconColor;
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+
+            return button;
+        }
+
+        public static void AddCrispOutline(Graphic graphic, Color outlineColor, float thickness = 2.5f)
+        {
+            if (graphic == null)
+            {
+                return;
+            }
+
+            // Two stacked outlines (diagonal + cardinal) produce a solid 360-degree stroke around digits.
+            var diag = graphic.gameObject.AddComponent<Outline>();
+            diag.effectColor = outlineColor;
+            diag.effectDistance = new Vector2(thickness, -thickness);
+
+            var horiz = graphic.gameObject.AddComponent<Outline>();
+            horiz.effectColor = outlineColor;
+            horiz.effectDistance = new Vector2(thickness, 0f);
+
+            var vert = graphic.gameObject.AddComponent<Outline>();
+            vert.effectColor = outlineColor;
+            vert.effectDistance = new Vector2(0f, thickness);
+        }
+
         public static void SetButtonPalette(Button button, Color background, Color textColor, string labelText = null)
         {
             if (button == null)

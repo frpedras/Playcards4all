@@ -10,6 +10,9 @@ namespace Playcards4all.UI
         private static Sprite _cardBack;
         private static Sprite _roundedPanel;
         private static Sprite _skyBackdrop;
+        private static Sprite _infoIcon;
+        private static Sprite _leaveIcon;
+        private static Sprite _bottomHandShadow;
         private static readonly Dictionary<Suit, Sprite> _suitSprites = new Dictionary<Suit, Sprite>();
 
         public static Sprite CardFace
@@ -61,6 +64,45 @@ namespace Playcards4all.UI
                 }
 
                 return _roundedPanel;
+            }
+        }
+
+        public static Sprite InfoIcon
+        {
+            get
+            {
+                if (_infoIcon == null)
+                {
+                    _infoIcon = CreateInfoIconSprite(96);
+                }
+
+                return _infoIcon;
+            }
+        }
+
+        public static Sprite LeaveIcon
+        {
+            get
+            {
+                if (_leaveIcon == null)
+                {
+                    _leaveIcon = CreateLeaveIconSprite(96);
+                }
+
+                return _leaveIcon;
+            }
+        }
+
+        public static Sprite BottomHandShadow
+        {
+            get
+            {
+                if (_bottomHandShadow == null)
+                {
+                    _bottomHandShadow = CreateBottomHandShadowSprite(256, 128);
+                }
+
+                return _bottomHandShadow;
             }
         }
 
@@ -271,6 +313,124 @@ namespace Playcards4all.UI
             }
 
             return Mathf.Clamp01(0.5f - (d / 0.06f));
+        }
+
+        private static Sprite CreateInfoIconSprite(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (((x + 0.5f) / size) * 2f) - 1f;
+                    float ny = (((y + 0.5f) / size) * 2f) - 1f;
+
+                    float ring = Mathf.Abs(Mathf.Sqrt((nx * nx) + (ny * ny)) - 0.74f) - 0.11f;
+                    float dot = Vector2.Distance(new Vector2(nx, ny), new Vector2(0f, 0.34f)) - 0.125f;
+                    float stem = SignedDistanceRoundedRect(nx, ny + 0.14f, 0.105f, 0.30f, 0.06f);
+                    float d = Mathf.Min(ring, Mathf.Min(dot, stem));
+
+                    float alpha = Mathf.Clamp01(0.5f - (d / 0.05f));
+                    pixels[(y * size) + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateLeaveIconSprite(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color32[size * size];
+            Vector2 arrowTip = new Vector2(0.74f, 0f);
+            Vector2 arrowTop = new Vector2(0.32f, 0.38f);
+            Vector2 arrowBot = new Vector2(0.32f, -0.38f);
+            Vector2 shaftStart = new Vector2(-0.18f, 0f);
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (((x + 0.5f) / size) * 2f) - 1f;
+                    float ny = (((y + 0.5f) / size) * 2f) - 1f;
+                    var p = new Vector2(nx, ny);
+
+                    // Left door frame (C-bracket).
+                    float leftBar = SignedDistanceRoundedRect(nx + 0.62f, ny, 0.11f, 0.68f, 0.06f);
+                    float topBar = SignedDistanceRoundedRect(nx + 0.35f, ny - 0.57f, 0.37f, 0.11f, 0.06f);
+                    float botBar = SignedDistanceRoundedRect(nx + 0.35f, ny + 0.57f, 0.37f, 0.11f, 0.06f);
+
+                    // Right-pointing exit arrow.
+                    float shaft = SignedDistanceSegment(p, shaftStart, arrowTip) - 0.105f;
+                    float headTop = SignedDistanceSegment(p, arrowTop, arrowTip) - 0.105f;
+                    float headBot = SignedDistanceSegment(p, arrowBot, arrowTip) - 0.105f;
+
+                    float door = Mathf.Min(leftBar, Mathf.Min(topBar, botBar));
+                    float arrow = Mathf.Min(shaft, Mathf.Min(headTop, headBot));
+                    float d = Mathf.Min(door, arrow);
+
+                    float alpha = Mathf.Clamp01(0.5f - (d / 0.05f));
+                    pixels[(y * size) + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateBottomHandShadowSprite(int width, int height)
+        {
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                float v = (y + 0.5f) / height;
+                for (int x = 0; x < width; x++)
+                {
+                    float u = (x + 0.5f) / width;
+                    float cx = (u - 0.5f) * 2f;
+
+                    // Strong arched shadow echoing the hand fan so empty hand space feels grounded.
+                    float archTop = 1.0f - (0.22f * cx * cx);
+                    float t = Mathf.Clamp01(v / archTop);
+                    float fade = Mathf.Pow(1f - t, 1.35f);
+                    float alpha = fade * (0.78f + (0.08f * cx * cx));
+
+                    pixels[(y * width) + x] = new Color(0.01f, 0.08f, 0.20f, alpha);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static float SignedDistanceSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 pa = p - a;
+            Vector2 ba = b - a;
+            float denom = Vector2.Dot(ba, ba);
+            float h = denom > 0.0001f ? Mathf.Clamp01(Vector2.Dot(pa, ba) / denom) : 0f;
+            return (pa - (ba * h)).magnitude;
         }
 
         private static float SignedDistanceRoundedRect(float px, float py, float halfW, float halfH, float radius)

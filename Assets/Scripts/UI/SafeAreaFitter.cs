@@ -8,6 +8,23 @@ namespace Playcards4all.UI
         private RectTransform _rectTransform;
         private Rect _lastSafeArea;
         private Vector2Int _lastScreenSize;
+        private bool _ignoreTopSafeArea;
+
+        public bool IgnoreTopSafeArea
+        {
+            get => _ignoreTopSafeArea;
+            set
+            {
+                if (_ignoreTopSafeArea != value)
+                {
+                    _ignoreTopSafeArea = value;
+                    if (_rectTransform != null)
+                    {
+                        Apply();
+                    }
+                }
+            }
+        }
 
         private void Awake()
         {
@@ -40,7 +57,7 @@ namespace Playcards4all.UI
             anchorMin.x /= Screen.width;
             anchorMin.y /= Screen.height;
             anchorMax.x /= Screen.width;
-            anchorMax.y /= Screen.height;
+            anchorMax.y = _ignoreTopSafeArea ? 1f : (anchorMax.y / Screen.height);
 
             _rectTransform.anchorMin = anchorMin;
             _rectTransform.anchorMax = anchorMax;

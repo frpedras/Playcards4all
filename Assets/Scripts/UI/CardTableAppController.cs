@@ -51,6 +51,7 @@ namespace Playcards4all.UI
 
         private Canvas _canvas;
         private RectTransform _safeRoot;
+        private RectTransform _tableSafeRoot;
         private GameObject _lobbyRoot;
         private GameObject _tableRoot;
 
@@ -78,14 +79,15 @@ namespace Playcards4all.UI
         private bool _skipNextSnapshotAnimation;
 
         private Text _roomBadgeText;
-        private Text _deckBadgeText;
+        private Image _deckPileImage;
         private Text _deckCountText;
         private Text _discardCountText;
         private Text _discardViewerBanner;
         private Text _viewIndicatorText;
         private Text _toastText;
         private Text _actionLogText;
-        private Button _hostMenuBtn;
+        private Button _infoBtn;
+        private Button _leaveBtn;
         private Button _addGuestBtn;
         private Button _switchViewBtn;
 
@@ -100,7 +102,8 @@ namespace Playcards4all.UI
         private readonly List<RectTransform> _spawnedPlayCards = new List<RectTransform>();
         private readonly Dictionary<string, RectTransform> _playCardRectsById = new Dictionary<string, RectTransform>();
         private readonly List<RectTransform> _spawnedHandCards = new List<RectTransform>();
-        private readonly List<float> _handCardTargetX = new List<float>();
+        private readonly List<Vector2> _handCardTargetPos = new List<Vector2>();
+        private readonly List<float> _handCardTargetAngle = new List<float>();
 
         private DragSource _dragSource = DragSource.None;
         private string _dragCardId;
@@ -194,6 +197,12 @@ namespace Playcards4all.UI
             _safeRoot = UiFactory.CreateRect("SafeArea", canvasGo.transform);
             UiFactory.Stretch(_safeRoot);
             _safeRoot.gameObject.AddComponent<SafeAreaFitter>();
+
+            // Table root ignores the top camera safe area so the top bar sits all the way up beside the Dynamic Island/notch.
+            _tableSafeRoot = UiFactory.CreateRect("TableSafeArea", canvasGo.transform);
+            UiFactory.Stretch(_tableSafeRoot);
+            var tableSafeFitter = _tableSafeRoot.gameObject.AddComponent<SafeAreaFitter>();
+            tableSafeFitter.IgnoreTopSafeArea = true;
         }
 
         private void BuildLobbyUi()
@@ -348,35 +357,49 @@ namespace Playcards4all.UI
 
         private void BuildTableUi()
         {
-            _tableRoot = UiFactory.CreateRect("TableRoot", _safeRoot).gameObject;
+            _tableRoot = UiFactory.CreateRect("TableRoot", _tableSafeRoot).gameObject;
             UiFactory.Stretch((RectTransform)_tableRoot.transform);
 
-            // Top bar (crisp white floating header).
+            // Top bar placed all the way up into the front-camera band (code left, icons right, center clear for camera).
             Image topBar = UiFactory.CreateElevatedCard("TopBar", _tableRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 7f);
-            SetAnchors((RectTransform)topBar.transform.parent, 0.03f, 0.930f, 0.97f, 0.988f);
+            SetAnchors((RectTransform)topBar.transform.parent, 0.03f, 0.940f, 0.97f, 0.992f);
 
             Image roomPill = UiFactory.CreatePanel("RoomBadgePill", topBar.transform, AppTheme.Gold, true);
-            SetAnchors(roomPill.rectTransform, 0.02f, 0.48f, 0.36f, 0.93f);
-            _roomBadgeText = UiFactory.CreateText("RoomBadge", roomPill.transform, "Room ----", 22, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            roomPill.rectTransform.anchorMin = new Vector2(0f, 0.14f);
+            roomPill.rectTransform.anchorMax = new Vector2(0f, 0.86f);
+            roomPill.rectTransform.pivot = new Vector2(0f, 0.5f);
+            roomPill.rectTransform.anchoredPosition = new Vector2(18f, 0f);
+            roomPill.rectTransform.sizeDelta = new Vector2(168f, 0f);
+            _roomBadgeText = UiFactory.CreateText("RoomBadge", roomPill.transform, "----", 30, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_roomBadgeText.rectTransform, 6f, 0f, 6f, 0f);
 
-            _deckBadgeText = UiFactory.CreateText("DeckBadge", topBar.transform, "40 (No 8/9/10)", 20, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(_deckBadgeText.rectTransform, 0.03f, 0.04f, 0.43f, 0.46f);
+            _leaveBtn = UiFactory.CreateIconButton("LeaveBtn", topBar.transform, ProceduralCardSprites.LeaveIcon, AppTheme.Coral, Color.white, 11f);
+            RectTransform leaveRt = (RectTransform)_leaveBtn.transform;
+            leaveRt.anchorMin = new Vector2(1f, 0.12f);
+            leaveRt.anchorMax = new Vector2(1f, 0.88f);
+            leaveRt.pivot = new Vector2(1f, 0.5f);
+            leaveRt.anchoredPosition = new Vector2(-18f, 0f);
+            leaveRt.sizeDelta = new Vector2(78f, 0f);
+            _leaveBtn.onClick.AddListener(OpenRoomMenuModal);
 
-            Button gatherBtn = UiFactory.CreateButton("GatherBtn", topBar.transform, "Gather", AppTheme.Coral, Color.white, 22);
-            SetAnchors((RectTransform)gatherBtn.transform, 0.44f, 0.14f, 0.70f, 0.88f);
-            gatherBtn.onClick.AddListener(OpenGatherConfirmModal);
+            _infoBtn = UiFactory.CreateIconButton("InfoBtn", topBar.transform, ProceduralCardSprites.InfoIcon, AppTheme.Blue, Color.white, 11f);
+            RectTransform infoRt = (RectTransform)_infoBtn.transform;
+            infoRt.anchorMin = new Vector2(1f, 0.12f);
+            infoRt.anchorMax = new Vector2(1f, 0.88f);
+            infoRt.pivot = new Vector2(1f, 0.5f);
+            infoRt.anchoredPosition = new Vector2(-108f, 0f);
+            infoRt.sizeDelta = new Vector2(78f, 0f);
+            _infoBtn.onClick.AddListener(OpenRoomInfoModal);
 
-            _hostMenuBtn = UiFactory.CreateButton("MenuBtn", topBar.transform, "Room", AppTheme.Blue, Color.white, 22);
-            SetAnchors((RectTransform)_hostMenuBtn.transform, 0.72f, 0.14f, 0.98f, 0.88f);
-            _hostMenuBtn.onClick.AddListener(OpenRoomMenuModal);
+            bool showLoopbackBar = true;
+#if UNITY_IOS && !UNITY_EDITOR
+            showLoopbackBar = false;
+#endif
 
             // Compact loopback test bar for testing multi-device privacy & takeover right inside Unity Editor.
             Image testBar = UiFactory.CreatePanel("LoopbackTestBar", _tableRoot.transform, new Color(0.06f, 0.40f, 0.70f, 0.85f), true);
-            SetAnchors(testBar.rectTransform, 0.03f, 0.892f, 0.97f, 0.926f);
-#if UNITY_IOS && !UNITY_EDITOR
-            testBar.gameObject.SetActive(false);
-#endif
+            SetAnchors(testBar.rectTransform, 0.03f, 0.900f, 0.97f, 0.934f);
+            testBar.gameObject.SetActive(showLoopbackBar);
 
             _viewIndicatorText = UiFactory.CreateText("ViewIndicator", testBar.transform, "View: Host", 19, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             SetAnchors(_viewIndicatorText.rectTransform, 0.03f, 0f, 0.40f, 1f);
@@ -393,20 +416,23 @@ namespace Playcards4all.UI
             SetAnchors((RectTransform)testTakeoverBtn.transform, 0.86f, 0.10f, 0.985f, 0.90f);
             testTakeoverBtn.onClick.AddListener(OpenLoopbackTakeoverTester);
 
-            // Opponent seats area (supports up to 7 opponents in up to 2 compact rows, each with mini card backs).
+            // Opponent seats area: shift upward on iOS to reclaim the hidden Editor debug bar space.
             _opponentsRoot = UiFactory.CreateRect("OpponentsRoot", _tableRoot.transform);
-            SetAnchors(_opponentsRoot, 0.03f, 0.760f, 0.97f, 0.888f);
+            SetAnchors(
+                _opponentsRoot,
+                0.03f,
+                showLoopbackBar ? 0.788f : 0.818f,
+                0.97f,
+                showLoopbackBar ? 0.896f : 0.934f);
 
-            // Discard viewer banner.
-            _discardViewerBanner = UiFactory.CreateText("DiscardViewerBanner", _tableRoot.transform, string.Empty, 22, AppTheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            SetAnchors(_discardViewerBanner.rectTransform, 0.04f, 0.728f, 0.96f, 0.758f);
-            var discBannerShadow = _discardViewerBanner.gameObject.AddComponent<Shadow>();
-            discBannerShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.70f);
-            discBannerShadow.effectDistance = new Vector2(0f, -2f);
-
-            // Sunlit mint-emerald card mat framed in crisp cream/white.
+            // Expanded sunlit mint-emerald card mat framed in crisp cream/white.
             Image matFrame = UiFactory.CreateElevatedCard("PlayAreaFrame", _tableRoot.transform, AppTheme.FeltBorder, AppTheme.FeltShadow, 10f);
-            SetAnchors((RectTransform)matFrame.transform.parent, 0.03f, 0.376f, 0.97f, 0.726f);
+            SetAnchors(
+                (RectTransform)matFrame.transform.parent,
+                0.03f,
+                0.344f,
+                0.97f,
+                showLoopbackBar ? 0.782f : 0.812f);
 
             Image felt = UiFactory.CreatePanel("PlayArea", matFrame.transform, AppTheme.FeltBright, true);
             _playAreaRect = felt.rectTransform;
@@ -415,28 +441,40 @@ namespace Playcards4all.UI
             Text hint = UiFactory.CreateText("PlayAreaHint", _playAreaRect, "PLAY AREA", 26, new Color(1f, 1f, 1f, 0.24f), TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(hint.rectTransform, 0.20f, 0.42f, 0.80f, 0.58f);
 
-            // Toast message strip.
-            _toastText = UiFactory.CreateText("ToastText", _tableRoot.transform, string.Empty, 21, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            SetAnchors(_toastText.rectTransform, 0.04f, 0.348f, 0.96f, 0.374f);
+            // Floating discard-viewer & toast banners overlaid along the top/bottom edges of the play area.
+            _discardViewerBanner = UiFactory.CreateText("DiscardViewerBanner", _playAreaRect, string.Empty, 22, AppTheme.Gold, TextAnchor.UpperCenter, FontStyle.Bold);
+            SetAnchors(_discardViewerBanner.rectTransform, 0.04f, 0.91f, 0.96f, 0.99f);
+            var discBannerShadow = _discardViewerBanner.gameObject.AddComponent<Shadow>();
+            discBannerShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.70f);
+            discBannerShadow.effectDistance = new Vector2(0f, -2f);
+
+            _toastText = UiFactory.CreateText("ToastText", _playAreaRect, string.Empty, 22, Color.white, TextAnchor.LowerCenter, FontStyle.Bold);
+            SetAnchors(_toastText.rectTransform, 0.04f, 0.01f, 0.96f, 0.09f);
             var toastShadow = _toastText.gameObject.AddComponent<Shadow>();
-            toastShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.55f);
+            toastShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.65f);
             toastShadow.effectDistance = new Vector2(0f, -2f);
 
-            // Deck (left), Action Log (middle), Discard (right) on a crisp white card tray.
+            // Rich curved depth shadow along the bottom edge so the hand zone feels grounded even when empty.
+            Image handShadow = UiFactory.CreateRect("BottomHandShadow", _tableRoot.transform).gameObject.AddComponent<Image>();
+            handShadow.sprite = ProceduralCardSprites.BottomHandShadow;
+            handShadow.color = Color.white;
+            handShadow.raycastTarget = false;
+            SetAnchors(handShadow.rectTransform, -0.05f, -0.10f, 1.05f, 0.260f);
+
+            // Deck (left), Symbol Action Log (middle), Discard (right) on a crisp white tray.
             Image pilesBar = UiFactory.CreateElevatedCard("PilesBar", _tableRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 8f);
-            SetAnchors((RectTransform)pilesBar.transform.parent, 0.03f, 0.244f, 0.97f, 0.346f);
+            SetAnchors((RectTransform)pilesBar.transform.parent, 0.03f, 0.228f, 0.97f, 0.336f);
 
             BuildActionLogPanel(pilesBar.rectTransform);
             BuildDeckWidget(pilesBar.rectTransform);
             BuildDiscardWidget(pilesBar.rectTransform);
 
-            // Bottom private hand tray (crisp bright white elevated tray).
-            Image handPanel = UiFactory.CreateElevatedCard("HandArea", _tableRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 10f);
-            _handAreaRect = handPanel.rectTransform;
-            SetAnchors((RectTransform)handPanel.transform.parent, 0.03f, 0.018f, 0.97f, 0.236f);
+            // Transparent bottom private hand area (no white tray) for fanned cards ("leque").
+            _handAreaRect = UiFactory.CreateRect("HandArea", _tableRoot.transform);
+            SetAnchors(_handAreaRect, 0.02f, 0.008f, 0.98f, 0.224f);
 
             _handContentRect = UiFactory.CreateRect("HandCards", _handAreaRect);
-            UiFactory.Stretch(_handContentRect, 12f, 10f, 12f, 10f);
+            UiFactory.Stretch(_handContentRect, 10f, 6f, 10f, 6f);
 
             _fxLayerRect = UiFactory.CreateRect("FxLayer", _tableRoot.transform);
             UiFactory.Stretch(_fxLayerRect);
@@ -460,13 +498,10 @@ namespace Playcards4all.UI
             UiFactory.Stretch(logBg.rectTransform, 3f, 3f, 3f, 3f);
             logBg.raycastTarget = false;
 
-            Text header = UiFactory.CreateText("ActionLogHeader", logBg.transform, "ACTION LOG", 16, AppTheme.BlueDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(header.rectTransform, 0.04f, 0.79f, 0.96f, 0.97f);
-
-            _actionLogText = UiFactory.CreateText("ActionLogText", logBg.transform, string.Empty, 18, AppTheme.InkDark, TextAnchor.LowerLeft, FontStyle.Bold);
-            SetAnchors(_actionLogText.rectTransform, 0.04f, 0.05f, 0.96f, 0.78f);
+            _actionLogText = UiFactory.CreateText("ActionLogText", logBg.transform, string.Empty, 22, AppTheme.InkDark, TextAnchor.LowerLeft, FontStyle.Bold);
+            SetAnchors(_actionLogText.rectTransform, 0.05f, 0.06f, 0.95f, 0.94f);
             _actionLogText.supportRichText = true;
-            _actionLogText.lineSpacing = 1.08f;
+            _actionLogText.lineSpacing = 1.06f;
             _actionLogText.verticalOverflow = VerticalWrapMode.Truncate;
             _actionLogText.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
@@ -475,19 +510,16 @@ namespace Playcards4all.UI
         {
             RectTransform deckRt = UiFactory.CreateRect("DeckPile", parent);
             _deckRect = deckRt;
-            deckRt.anchorMin = new Vector2(0.098f, 0.56f);
-            deckRt.anchorMax = new Vector2(0.098f, 0.56f);
+            deckRt.anchorMin = new Vector2(0.098f, 0.50f);
+            deckRt.anchorMax = new Vector2(0.098f, 0.50f);
             deckRt.sizeDelta = PileSize;
 
-            var img = deckRt.gameObject.AddComponent<Image>();
-            img.sprite = ProceduralCardSprites.CardBack;
+            _deckPileImage = deckRt.gameObject.AddComponent<Image>();
+            _deckPileImage.sprite = ProceduralCardSprites.CardBack;
 
-            Image countPill = UiFactory.CreatePanel("DeckCountPill", deckRt, AppTheme.BlueDark, true);
-            SetAnchors(countPill.rectTransform, 0.10f, -0.22f, 0.90f, -0.02f);
-            countPill.raycastTarget = false;
-
-            _deckCountText = UiFactory.CreateText("DeckCount", countPill.transform, "0", 20, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _deckCountText = UiFactory.CreateText("DeckCount", deckRt, "0", 46, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_deckCountText.rectTransform);
+            UiFactory.AddCrispOutline(_deckCountText, Color.black, 2.8f);
 
             var drag = deckRt.gameObject.AddComponent<CardDragWidget>();
             drag.Clicked += eventData => SendAction(new ActionRequestMessage { action = RoomActionType.Draw });
@@ -510,8 +542,8 @@ namespace Playcards4all.UI
         {
             RectTransform discardRt = UiFactory.CreateRect("DiscardPile", parent);
             _discardRect = discardRt;
-            discardRt.anchorMin = new Vector2(0.902f, 0.56f);
-            discardRt.anchorMax = new Vector2(0.902f, 0.56f);
+            discardRt.anchorMin = new Vector2(0.902f, 0.50f);
+            discardRt.anchorMax = new Vector2(0.902f, 0.50f);
             discardRt.sizeDelta = PileSize;
 
             var placeholder = discardRt.gameObject.AddComponent<Image>();
@@ -519,12 +551,9 @@ namespace Playcards4all.UI
             placeholder.type = Image.Type.Sliced;
             placeholder.color = AppTheme.InsetLight;
 
-            Image countPill = UiFactory.CreatePanel("DiscardCountPill", discardRt, AppTheme.CoralDark, true);
-            SetAnchors(countPill.rectTransform, 0.04f, -0.22f, 0.96f, -0.02f);
-            countPill.raycastTarget = false;
-
-            _discardCountText = UiFactory.CreateText("DiscardCount", countPill.transform, "Disc: 0", 19, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _discardCountText = UiFactory.CreateText("DiscardCount", discardRt, "0", 46, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_discardCountText.rectTransform);
+            UiFactory.AddCrispOutline(_discardCountText, Color.black, 2.8f);
 
             var drag = discardRt.gameObject.AddComponent<CardDragWidget>();
             drag.Clicked += eventData => SendAction(new ActionRequestMessage { action = RoomActionType.TakeTopDiscardToHand });
@@ -920,12 +949,15 @@ namespace Playcards4all.UI
             string myName = FindPlayerName(snapshot, snapshot.myPlayerId);
             bool isHostView = _activeGuestView == null;
 
-            _roomBadgeText.text = $"Room {snapshot.roomId}";
-            _deckBadgeText.text = snapshot.deckConfig.ToBadgeLabel();
+            _roomBadgeText.text = snapshot.roomId;
             _deckCountText.text = snapshot.deckCount.ToString();
-            _discardCountText.text = $"Disc: {(snapshot.discardPile != null ? snapshot.discardPile.Length : 0)}";
+            if (_deckPileImage != null)
+            {
+                _deckPileImage.color = snapshot.deckCount > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+            }
+
+            _discardCountText.text = (snapshot.discardPile != null ? snapshot.discardPile.Length : 0).ToString();
             _viewIndicatorText.text = isHostView ? $"View: {myName} (Host)" : $"View: {myName} (Guest)";
-            _hostMenuBtn.GetComponentInChildren<Text>().text = isHostView ? "Room" : "Leave";
 
             RefreshDiscardTopVisual(snapshot);
             RefreshDiscardViewerBanner(snapshot);
@@ -943,7 +975,6 @@ namespace Playcards4all.UI
                 _lastLoggedStateVersion = snapshot.stateVersion;
                 _lastNoticeShown = snapshot.noticeText;
                 AppendActionLog(snapshot.noticeText);
-                ShowToast(snapshot.noticeText);
             }
             else if (!string.IsNullOrEmpty(snapshot.noticeText) && snapshot.noticeText != _lastNoticeShown)
             {
@@ -987,12 +1018,35 @@ namespace Playcards4all.UI
                 }
 
                 bool isNewest = i == _actionLog.Count - 1;
-                sb.Append(isNewest
-                    ? $"<color=#0F2744>{_actionLog[i]}</color>"
-                    : $"<color=#4E6782>{_actionLog[i]}</color>");
+                string baseColor = isNewest ? "#0F2744" : "#5B7490";
+                string styled = FormatActionLogSymbols(_actionLog[i], isNewest);
+                sb.Append($"<color={baseColor}>{styled}</color>");
             }
 
             _actionLogText.text = sb.ToString();
+        }
+
+        private static string FormatActionLogSymbols(string raw, bool highlight)
+        {
+            if (string.IsNullOrEmpty(raw))
+            {
+                return string.Empty;
+            }
+
+            string deckHex = highlight ? "#1565D8" : "#4E82C6";
+            string tableHex = highlight ? "#168A4C" : "#529B74";
+            string discardHex = highlight ? "#D8382C" : "#C06B63";
+            string redSuitHex = highlight ? "#D91F26" : "#BA5B60";
+            string blackSuitHex = highlight ? "#111824" : "#4A586B";
+
+            return raw
+                .Replace("■", $"<color={deckHex}>■</color>")
+                .Replace("□", $"<color={tableHex}>□</color>")
+                .Replace("×", $"<color={discardHex}>×</color>")
+                .Replace("♥", $"<color={redSuitHex}>♥</color>")
+                .Replace("♦", $"<color={redSuitHex}>♦</color>")
+                .Replace("♠", $"<color={blackSuitHex}>♠</color>")
+                .Replace("♣", $"<color={blackSuitHex}>♣</color>");
         }
 
         private void AnimateSnapshotTransition(
@@ -1306,6 +1360,7 @@ namespace Playcards4all.UI
             visual.SetAsFirstSibling();
             visual.anchoredPosition = Vector2.zero;
             visual.GetComponent<Image>().raycastTarget = false;
+            _discardCountText.rectTransform.SetAsLastSibling();
         }
 
         private void RefreshDiscardViewerBanner(PlayerViewSnapshot snapshot)
@@ -1500,6 +1555,10 @@ namespace Playcards4all.UI
                 _spawnedPlayCards.Add(rt);
                 _playCardRectsById[id] = rt;
             }
+
+            // Keep floating play-area banners above spawned play-area cards.
+            _discardViewerBanner?.rectTransform.SetAsLastSibling();
+            _toastText?.rectTransform.SetAsLastSibling();
         }
 
         private void RefreshHandCards(PlayerViewSnapshot snapshot)
@@ -1513,15 +1572,13 @@ namespace Playcards4all.UI
             }
 
             _spawnedHandCards.Clear();
-            _handCardTargetX.Clear();
+            _handCardTargetPos.Clear();
+            _handCardTargetAngle.Clear();
             PrivateCardDto[] hand = snapshot.myHand;
             if (hand == null || hand.Length == 0)
             {
                 return;
             }
-
-            float step = CalculateHandStep(hand.Length);
-            float startX = -((hand.Length - 1) * step) * 0.5f;
 
             for (int i = 0; i < hand.Length; i++)
             {
@@ -1529,11 +1586,16 @@ namespace Playcards4all.UI
                 bool selected = dto.publicInstanceId == _selectedHandCardId;
                 var cardData = new CardData(-1, (Suit)dto.suit, (Rank)dto.rank);
 
-                float slotX = startX + (i * step);
+                ComputeHandCardSlot(i, hand.Length, selected, out Vector2 slotPos, out float slotAngle);
                 RectTransform rt = UiFactory.CreateCardView($"HandCard_{dto.publicInstanceId}", _handContentRect, cardData, true, HandCardSize);
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.anchoredPosition = new Vector2(slotX, selected ? 32f : 0f);
+                rt.anchoredPosition = slotPos;
+                rt.localRotation = Quaternion.Euler(0f, 0f, slotAngle);
+
+                var cardShadow = rt.gameObject.AddComponent<Shadow>();
+                cardShadow.effectColor = new Color(0.03f, 0.22f, 0.42f, 0.36f);
+                cardShadow.effectDistance = new Vector2(0f, -6f);
 
                 var drag = rt.gameObject.AddComponent<CardDragWidget>();
                 string id = dto.publicInstanceId;
@@ -1551,8 +1613,31 @@ namespace Playcards4all.UI
                 drag.DragEnded += OnDragEnded;
 
                 _spawnedHandCards.Add(rt);
-                _handCardTargetX.Add(slotX);
+                _handCardTargetPos.Add(slotPos);
+                _handCardTargetAngle.Add(slotAngle);
             }
+        }
+
+        private void ComputeHandCardSlot(int index, int count, bool selected, out Vector2 anchoredPos, out float angleZ)
+        {
+            float step = CalculateHandStep(count);
+            float startX = -((count - 1) * step) * 0.5f;
+            float x = startX + (index * step);
+
+            float t = count > 1 ? ((index / (float)(count - 1)) * 2f) - 1f : 0f;
+            float maxAngle = Mathf.Min(16f, Mathf.Max(0, count - 1) * 2.4f);
+            angleZ = -t * maxAngle;
+
+            float arcDrop = Mathf.Min(34f, Mathf.Max(0, count - 1) * 4.5f);
+            float y = 12f - (t * t * arcDrop);
+
+            if (selected)
+            {
+                y += 40f;
+                angleZ *= 0.35f;
+            }
+
+            anchoredPos = new Vector2(x, y);
         }
 
         private float CalculateHandStep(int count)
@@ -1562,15 +1647,15 @@ namespace Playcards4all.UI
                 return 0f;
             }
 
-            float areaWidth = _handContentRect.rect.width > 10f ? _handContentRect.rect.width : 940f;
-            float maxStep = HandCardSize.x * 0.85f;
-            float minStep = HandCardSize.x * 0.34f;
+            float areaWidth = _handContentRect.rect.width > 10f ? _handContentRect.rect.width : 960f;
+            float maxStep = HandCardSize.x * 0.80f;
+            float minStep = HandCardSize.x * 0.32f;
             return Mathf.Clamp((areaWidth - HandCardSize.x) / (count - 1), minStep, maxStep);
         }
 
         private void AnimateHandCardPositions()
         {
-            int count = Mathf.Min(_spawnedHandCards.Count, _handCardTargetX.Count);
+            int count = Mathf.Min(_spawnedHandCards.Count, Mathf.Min(_handCardTargetPos.Count, _handCardTargetAngle.Count));
             if (count == 0)
             {
                 return;
@@ -1586,11 +1671,16 @@ namespace Playcards4all.UI
                 }
 
                 Vector2 pos = rt.anchoredPosition;
-                float targetX = _handCardTargetX[i];
-                if (Mathf.Abs(pos.x - targetX) > 0.25f)
+                Vector2 targetPos = _handCardTargetPos[i];
+                if ((pos - targetPos).sqrMagnitude > 0.1f)
                 {
-                    pos.x = Mathf.Lerp(pos.x, targetX, lerpT);
-                    rt.anchoredPosition = pos;
+                    rt.anchoredPosition = Vector2.Lerp(pos, targetPos, lerpT);
+                }
+
+                Quaternion targetRot = Quaternion.Euler(0f, 0f, _handCardTargetAngle[i]);
+                if (Quaternion.Angle(rt.localRotation, targetRot) > 0.1f)
+                {
+                    rt.localRotation = Quaternion.Slerp(rt.localRotation, targetRot, lerpT);
                 }
             }
         }
@@ -1605,10 +1695,8 @@ namespace Playcards4all.UI
             int totalCount = _spawnedHandCards.Count;
             if (!IsInside(_handAreaRect, screenPos))
             {
-                // Close the gap neatly while dragging outside the hand toward the play area.
+                // Close the fan neatly while dragging outside the hand toward the play area.
                 int remainingCount = totalCount - 1;
-                float step = CalculateHandStep(remainingCount);
-                float startX = -((remainingCount - 1) * step) * 0.5f;
                 int slot = 0;
                 for (int i = 0; i < totalCount; i++)
                 {
@@ -1617,7 +1705,12 @@ namespace Playcards4all.UI
                         continue;
                     }
 
-                    _handCardTargetX[i] = startX + (slot * step);
+                    bool selected = _currentSnapshot != null && _currentSnapshot.myHand != null
+                        && i < _currentSnapshot.myHand.Length
+                        && _currentSnapshot.myHand[i].publicInstanceId == _selectedHandCardId;
+                    ComputeHandCardSlot(slot, remainingCount, selected, out Vector2 pos, out float angle);
+                    _handCardTargetPos[i] = pos;
+                    _handCardTargetAngle[i] = angle;
                     slot++;
                 }
 
@@ -1625,8 +1718,6 @@ namespace Playcards4all.UI
             }
 
             int targetIndex = CalculateHandInsertIndex(screenPos);
-            float fullStep = CalculateHandStep(totalCount);
-            float fullStartX = -((totalCount - 1) * fullStep) * 0.5f;
 
             // Match PlayerState.ReorderCard: remove source index, insert at target index.
             int visualSlot = 0;
@@ -1642,24 +1733,32 @@ namespace Playcards4all.UI
                     visualSlot++;
                 }
 
-                _handCardTargetX[i] = fullStartX + (visualSlot * fullStep);
+                bool selected = _currentSnapshot != null && _currentSnapshot.myHand != null
+                    && i < _currentSnapshot.myHand.Length
+                    && _currentSnapshot.myHand[i].publicInstanceId == _selectedHandCardId;
+                ComputeHandCardSlot(visualSlot, totalCount, selected, out Vector2 pos, out float angle);
+                _handCardTargetPos[i] = pos;
+                _handCardTargetAngle[i] = angle;
                 visualSlot++;
             }
         }
 
         private void ResetHandCardTargets()
         {
-            int count = _handCardTargetX.Count;
+            int count = Mathf.Min(_handCardTargetPos.Count, _handCardTargetAngle.Count);
             if (count == 0)
             {
                 return;
             }
 
-            float step = CalculateHandStep(count);
-            float startX = -((count - 1) * step) * 0.5f;
             for (int i = 0; i < count; i++)
             {
-                _handCardTargetX[i] = startX + (i * step);
+                bool selected = _currentSnapshot != null && _currentSnapshot.myHand != null
+                    && i < _currentSnapshot.myHand.Length
+                    && _currentSnapshot.myHand[i].publicInstanceId == _selectedHandCardId;
+                ComputeHandCardSlot(i, count, selected, out Vector2 pos, out float angle);
+                _handCardTargetPos[i] = pos;
+                _handCardTargetAngle[i] = angle;
             }
         }
 
@@ -2049,14 +2148,93 @@ namespace Playcards4all.UI
 
         private void OpenDeckMenu()
         {
-            RectTransform panel = CreateModalPanel("Deck Options", 420f, 220f);
-            Button shuffleBtn = UiFactory.CreateButton("ShuffleBtn", panel, "Shuffle Deck", new Color(0.18f, 0.48f, 0.34f, 1f), Color.white, 24);
-            SetAnchors((RectTransform)shuffleBtn.transform, 0.08f, 0.26f, 0.92f, 0.62f);
+            RectTransform panel = CreateModalPanel("Deck Options", 460f, 310f);
+
+            Button shuffleBtn = UiFactory.CreateButton("ShuffleBtn", panel, "Shuffle Deck", AppTheme.Green, Color.white, 26);
+            SetAnchors((RectTransform)shuffleBtn.transform, 0.08f, 0.44f, 0.92f, 0.67f);
             shuffleBtn.onClick.AddListener(() =>
             {
                 CloseModal();
                 SendAction(new ActionRequestMessage { action = RoomActionType.ShuffleDeck });
             });
+
+            Button gatherBtn = UiFactory.CreateButton("GatherOptionBtn", panel, "Gather & Shuffle All", AppTheme.Coral, Color.white, 26);
+            SetAnchors((RectTransform)gatherBtn.transform, 0.08f, 0.14f, 0.92f, 0.37f);
+            gatherBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                OpenGatherConfirmModal();
+            });
+        }
+
+        private void OpenRoomInfoModal()
+        {
+            if (_currentSnapshot == null)
+            {
+                return;
+            }
+
+            bool isHostView = _activeGuestView == null;
+            int playCount = _currentSnapshot.playArea != null ? _currentSnapshot.playArea.Length : 0;
+            int discardCount = _currentSnapshot.discardPile != null ? _currentSnapshot.discardPile.Length : 0;
+            int handsTotal = 0;
+            int playerCount = _currentSnapshot.players != null ? _currentSnapshot.players.Length : 0;
+
+            var playerList = new System.Text.StringBuilder();
+            if (_currentSnapshot.players != null)
+            {
+                for (int i = 0; i < _currentSnapshot.players.Length; i++)
+                {
+                    PlayerSummaryDto p = _currentSnapshot.players[i];
+                    handsTotal += p.handCount;
+                    if (i > 0)
+                    {
+                        playerList.Append("  •  ");
+                    }
+
+                    playerList.Append(p.username);
+                    if (p.isHost)
+                    {
+                        playerList.Append(" (H)");
+                    }
+
+                    if (!p.isConnected)
+                    {
+                        playerList.Append(" [Off]");
+                    }
+                }
+            }
+
+            float modalHeight = isHostView ? 470f : 380f;
+            RectTransform panel = CreateModalPanel($"Room {_currentSnapshot.roomId}", 560f, modalHeight);
+
+            string summary =
+                $"Deck: {_currentSnapshot.deckConfig.ToBadgeLabel()}\n" +
+                $"Cards: Deck {_currentSnapshot.deckCount}  •  Table {playCount}  •  Discard {discardCount}  •  Hands {handsTotal}\n" +
+                $"Players ({playerCount}/8): {playerList}";
+
+            Text infoText = UiFactory.CreateText("RoomInfoBody", panel, summary, 22, AppTheme.InkDark, TextAnchor.UpperLeft, FontStyle.Bold);
+            SetAnchors(infoText.rectTransform, 0.07f, isHostView ? 0.36f : 0.24f, 0.93f, 0.69f);
+            infoText.lineSpacing = 1.25f;
+
+            if (isHostView)
+            {
+                Button regenBtn = UiFactory.CreateButton("InfoRegenCode", panel, "New Room Code", AppTheme.Blue, Color.white, 24);
+                SetAnchors((RectTransform)regenBtn.transform, 0.08f, 0.19f, 0.92f, 0.33f);
+                regenBtn.onClick.AddListener(() =>
+                {
+                    CloseModal();
+                    SendAction(new ActionRequestMessage
+                    {
+                        action = RoomActionType.ChangeRoomId,
+                        roomId = RoomCodeGenerator.Generate(4)
+                    });
+                });
+            }
+
+            Button closeBtn = UiFactory.CreateButton("CloseInfoBtn", panel, "Close", AppTheme.Grey, AppTheme.InkDark, 24);
+            SetAnchors((RectTransform)closeBtn.transform, 0.26f, 0.04f, 0.74f, isHostView ? 0.15f : 0.18f);
+            closeBtn.onClick.AddListener(CloseModal);
         }
 
         private void OpenGatherConfirmModal()
@@ -2318,6 +2496,12 @@ namespace Playcards4all.UI
             CloseModal();
             _lobbyRoot.SetActive(false);
             _tableRoot.SetActive(true);
+            if (_overlayLayerRect != null)
+            {
+                _overlayLayerRect.SetParent(_tableRoot.transform, false);
+                _overlayLayerRect.SetAsLastSibling();
+                UiFactory.Stretch(_overlayLayerRect);
+            }
         }
 
         private void TeardownSessions()
