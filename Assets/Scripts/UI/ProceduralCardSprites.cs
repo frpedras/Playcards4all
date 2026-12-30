@@ -14,6 +14,8 @@ namespace Playcards4all.UI
         private static Sprite _leaveIcon;
         private static Sprite _bottomHandShadow;
         private static Sprite _circleDot;
+        private static Sprite _feltMat;
+        private static Sprite _roundedOutline;
         private static readonly Dictionary<Suit, Sprite> _suitSprites = new Dictionary<Suit, Sprite>();
 
         public static Sprite CardFace
@@ -117,6 +119,32 @@ namespace Playcards4all.UI
                 }
 
                 return _circleDot;
+            }
+        }
+
+        public static Sprite FeltMat
+        {
+            get
+            {
+                if (_feltMat == null)
+                {
+                    _feltMat = CreateFeltMatSprite(256, 256, 18f);
+                }
+
+                return _feltMat;
+            }
+        }
+
+        public static Sprite RoundedOutline
+        {
+            get
+            {
+                if (_roundedOutline == null)
+                {
+                    _roundedOutline = CreateHollowRoundedBorderSprite(96, 96, 16f, 3f);
+                }
+
+                return _roundedOutline;
             }
         }
 
@@ -404,6 +432,90 @@ namespace Playcards4all.UI
             tex.SetPixels32(pixels);
             tex.Apply(false, true);
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateFeltMatSprite(int width, int height, float radius)
+        {
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            float halfW = width * 0.5f;
+            float halfH = height * 0.5f;
+            var pixels = new Color32[width * height];
+
+            Color centerFelt = new Color(0.18f, 0.79f, 0.49f, 1f);
+            Color edgeFelt = new Color(0.09f, 0.58f, 0.35f, 1f);
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float px = x + 0.5f - halfW;
+                    float py = y + 0.5f - halfH;
+                    float d = SignedDistanceRoundedRect(px, py, halfW - 1f, halfH - 1f, radius);
+                    float alpha = Mathf.Clamp01(0.5f - d);
+
+                    float nx = px / halfW;
+                    float ny = py / halfH;
+                    float radial = Mathf.Clamp01(Mathf.Sqrt((nx * nx) + (ny * ny)) * 0.86f);
+                    Color c = Color.Lerp(centerFelt, edgeFelt, radial * radial);
+
+                    // Subtle recessed shadow along the inner rim of the mat.
+                    if (d > -9f)
+                    {
+                        float rimT = Mathf.Clamp01((d + 9f) / 9f);
+                        c = Color.Lerp(c, new Color(0.03f, 0.32f, 0.18f, 1f), rimT * 0.40f);
+                    }
+
+                    // Fine woven felt micro-grain.
+                    uint hash = (uint)((x * 374761393) + (y * 668265263));
+                    hash = (hash ^ (hash >> 13)) * 1274126177;
+                    float grain = (((hash & 255) / 255f) - 0.5f) * 0.028f;
+                    c.r = Mathf.Clamp01(c.r + grain);
+                    c.g = Mathf.Clamp01(c.g + grain);
+                    c.b = Mathf.Clamp01(c.b + grain);
+                    c.a = alpha;
+
+                    pixels[(y * width) + x] = c;
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateHollowRoundedBorderSprite(int width, int height, float radius, float thickness)
+        {
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            float halfW = width * 0.5f;
+            float halfH = height * 0.5f;
+            var pixels = new Color32[width * height];
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float d = SignedDistanceRoundedRect(x + 0.5f - halfW, y + 0.5f - halfH, halfW - 2f, halfH - 2f, radius);
+                    float ring = Mathf.Abs(d + (thickness * 0.5f)) - (thickness * 0.5f);
+                    float alpha = Mathf.Clamp01(0.5f - ring);
+                    pixels[(y * width) + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            int borderSlice = Mathf.CeilToInt(radius + thickness + 2f);
+            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+                new Vector4(borderSlice, borderSlice, borderSlice, borderSlice));
         }
 
         private static Sprite CreateCircleSprite(int size)

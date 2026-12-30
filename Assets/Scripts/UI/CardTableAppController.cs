@@ -435,7 +435,7 @@ namespace Playcards4all.UI
                 0.97f,
                 showLoopbackBar ? 0.896f : 0.934f);
 
-            // Expanded sunlit mint-emerald card mat framed in crisp cream/white.
+            // Expanded tactile emerald felt card mat framed in crisp cream/white.
             Image matFrame = UiFactory.CreateElevatedCard("PlayAreaFrame", _tableRoot.transform, AppTheme.FeltBorder, AppTheme.FeltShadow, 10f);
             SetAnchors(
                 (RectTransform)matFrame.transform.parent,
@@ -444,12 +444,38 @@ namespace Playcards4all.UI
                 0.97f,
                 showLoopbackBar ? 0.782f : 0.812f);
 
-            Image felt = UiFactory.CreatePanel("PlayArea", matFrame.transform, AppTheme.FeltBright, true);
-            _playAreaRect = felt.rectTransform;
+            RectTransform feltRt = UiFactory.CreateRect("PlayArea", matFrame.transform);
+            _playAreaRect = feltRt;
             UiFactory.Stretch(_playAreaRect, 8f, 8f, 8f, 8f);
+            var feltImg = feltRt.gameObject.AddComponent<Image>();
+            feltImg.sprite = ProceduralCardSprites.FeltMat;
+            feltImg.color = Color.white;
 
-            Text hint = UiFactory.CreateText("PlayAreaHint", _playAreaRect, "PLAY AREA", 26, new Color(1f, 1f, 1f, 0.24f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            SetAnchors(hint.rectTransform, 0.20f, 0.42f, 0.80f, 0.58f);
+            // Subtle inset cream trim line echoing a real card-table felt mat.
+            RectTransform innerTrimRt = UiFactory.CreateRect("PlayAreaInnerLine", _playAreaRect);
+            UiFactory.Stretch(innerTrimRt, 14f, 14f, 14f, 14f);
+            var innerTrimImg = innerTrimRt.gameObject.AddComponent<Image>();
+            innerTrimImg.sprite = ProceduralCardSprites.RoundedOutline;
+            innerTrimImg.type = Image.Type.Sliced;
+            innerTrimImg.color = new Color(1f, 0.99f, 0.92f, 0.28f);
+            innerTrimImg.raycastTarget = false;
+
+            // Subtle centerpiece game logo watermark replacing the prototype "PLAY AREA" text.
+            Texture2D tableLogoTex = Resources.Load<Texture2D>("Cards4AllLogo");
+            if (tableLogoTex != null)
+            {
+                RectTransform watermarkRt = UiFactory.CreateRect("PlayAreaWatermark", _playAreaRect);
+                SetAnchors(watermarkRt, 0.18f, 0.36f, 0.82f, 0.64f);
+                var watermarkImg = watermarkRt.gameObject.AddComponent<Image>();
+                watermarkImg.sprite = Sprite.Create(
+                    tableLogoTex,
+                    new Rect(0f, 0f, tableLogoTex.width, tableLogoTex.height),
+                    new Vector2(0.5f, 0.5f),
+                    100f);
+                watermarkImg.preserveAspect = true;
+                watermarkImg.color = new Color(1f, 1f, 1f, 0.17f);
+                watermarkImg.raycastTarget = false;
+            }
 
             // Floating discard-viewer & toast banners overlaid along the top/bottom edges of the play area.
             _discardViewerBanner = UiFactory.CreateText("DiscardViewerBanner", _playAreaRect, string.Empty, 22, AppTheme.Gold, TextAnchor.UpperCenter, FontStyle.Bold);
