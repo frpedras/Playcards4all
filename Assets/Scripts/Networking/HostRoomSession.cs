@@ -317,6 +317,10 @@ namespace Playcards4all.Networking
             {
                 case RoomActionType.Draw:
                     changed = Table.TryDrawCard(actor.PlayerId, out _);
+                    if (changed)
+                    {
+                        notice = $"{actor.Username} drew a card.";
+                    }
                     break;
 
                 case RoomActionType.Deal:
@@ -324,20 +328,32 @@ namespace Playcards4all.Networking
                     if (changed)
                     {
                         PlayerState recipient = Table.FindPlayerBySeat(req.targetSeatIndex);
-                        notice = recipient != null ? $"{actor.Username} dealt a card to {recipient.Username}." : null;
+                        notice = recipient != null ? $"{actor.Username} dealt to {recipient.Username}." : null;
                     }
                     break;
 
                 case RoomActionType.HandToPlayArea:
                     changed = Table.TryMoveHandCardToPlayArea(actor.PlayerId, req.publicInstanceId, req.canonicalPosition, req.boolValue, out _);
+                    if (changed)
+                    {
+                        notice = req.boolValue ? $"{actor.Username} played face-up." : $"{actor.Username} played face-down.";
+                    }
                     break;
 
                 case RoomActionType.DeckToPlayArea:
                     changed = Table.TryDrawDeckToPlayArea(actor.PlayerId, req.canonicalPosition, req.boolValue, out _);
+                    if (changed)
+                    {
+                        notice = req.boolValue ? $"{actor.Username} dealt face-up." : $"{actor.Username} dealt face-down.";
+                    }
                     break;
 
                 case RoomActionType.FlipPlayAreaCard:
                     changed = Table.TryFlipPlayAreaCardFaceUp(actor.PlayerId, req.publicInstanceId, out _);
+                    if (changed)
+                    {
+                        notice = $"{actor.Username} flipped a card.";
+                    }
                     break;
 
                 case RoomActionType.MovePlayAreaCard:
@@ -346,22 +362,42 @@ namespace Playcards4all.Networking
 
                 case RoomActionType.PlayAreaToHand:
                     changed = Table.TryMovePlayAreaCardToHand(actor.PlayerId, req.publicInstanceId, out _);
+                    if (changed)
+                    {
+                        notice = $"{actor.Username} took a table card.";
+                    }
                     break;
 
                 case RoomActionType.HandToDiscard:
                     changed = Table.TryMoveHandCardToDiscard(actor.PlayerId, req.publicInstanceId, out _);
+                    if (changed)
+                    {
+                        notice = $"{actor.Username} discarded a card.";
+                    }
                     break;
 
                 case RoomActionType.PlayAreaToDiscard:
                     changed = Table.TryMovePlayAreaCardToDiscard(actor.PlayerId, req.publicInstanceId, out _);
+                    if (changed)
+                    {
+                        notice = $"{actor.Username} discarded a table card.";
+                    }
                     break;
 
                 case RoomActionType.ReturnHandToDeck:
                     changed = Table.TryReturnHandCardToDeck(actor.PlayerId, req.publicInstanceId, req.boolValue);
+                    if (changed)
+                    {
+                        notice = req.boolValue ? $"{actor.Username} returned card (bottom)." : $"{actor.Username} returned card (top).";
+                    }
                     break;
 
                 case RoomActionType.ReturnPlayAreaToDeck:
                     changed = Table.TryReturnPlayAreaCardToDeck(actor.PlayerId, req.publicInstanceId, req.boolValue);
+                    if (changed)
+                    {
+                        notice = req.boolValue ? $"{actor.Username} returned table card (bottom)." : $"{actor.Username} returned table card (top).";
+                    }
                     break;
 
                 case RoomActionType.ReorderHand:
@@ -370,18 +406,34 @@ namespace Playcards4all.Networking
 
                 case RoomActionType.TakeTopDiscardToHand:
                     changed = Table.TryTakeTopDiscardToHand(actor.PlayerId, out _);
+                    if (changed)
+                    {
+                        notice = $"{actor.Username} took top discard.";
+                    }
                     break;
 
                 case RoomActionType.TakeDiscardCardToHand:
                     changed = Table.TryTakeDiscardCardToHand(actor.PlayerId, req.publicInstanceId, out _);
+                    if (changed)
+                    {
+                        notice = $"{actor.Username} took from discard.";
+                    }
                     break;
 
                 case RoomActionType.TakeTopDiscardToPlayArea:
                     changed = Table.TryTakeTopDiscardToPlayArea(actor.PlayerId, req.canonicalPosition, out _);
+                    if (changed)
+                    {
+                        notice = $"{actor.Username} played top discard.";
+                    }
                     break;
 
                 case RoomActionType.SetDiscardBrowsing:
                     changed = Table.SetDiscardBrowsing(actor.PlayerId, req.boolValue);
+                    if (changed && req.boolValue)
+                    {
+                        notice = $"{actor.Username} is viewing discard.";
+                    }
                     break;
 
                 case RoomActionType.ShuffleDeck:
@@ -393,11 +445,16 @@ namespace Playcards4all.Networking
                 case RoomActionType.GatherAndShuffle:
                     Table.GatherAndShuffle();
                     changed = true;
-                    notice = $"{actor.Username} gathered and shuffled all cards.";
+                    notice = $"{actor.Username} gathered & shuffled all.";
                     break;
 
                 case RoomActionType.RequestRandomCard:
                     changed = Table.TryCreateRandomCardRequest(actor.PlayerId, req.targetPlayerId, out _);
+                    if (changed)
+                    {
+                        PlayerState target = Table.FindPlayerById(req.targetPlayerId);
+                        notice = target != null ? $"{actor.Username} asked {target.Username} for a card." : null;
+                    }
                     break;
 
                 case RoomActionType.RespondRandomCardRequest:
