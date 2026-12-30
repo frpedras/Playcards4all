@@ -11,7 +11,8 @@ namespace Playcards4all.Networking
             RoomTableState table,
             PlayerState recipient,
             bool hostPaused = false,
-            string noticeText = null)
+            string noticeText = null,
+            string lastActorPlayerId = null)
         {
             var snapshot = new PlayerViewSnapshot
             {
@@ -22,6 +23,7 @@ namespace Playcards4all.Networking
                 deckConfig = table.DeckConfig,
                 hostPaused = hostPaused,
                 noticeText = noticeText ?? string.Empty,
+                lastActorPlayerId = lastActorPlayerId ?? string.Empty,
 
                 myPlayerId = recipient.PlayerId,
                 mySeatIndex = recipient.SeatIndex,
@@ -72,7 +74,8 @@ namespace Playcards4all.Networking
                     isHost = player.IsHost,
                     isConnected = player.IsConnected,
                     isBrowsingDiscard = Enumerable.Contains(table.ActiveDiscardViewers, player.PlayerId),
-                    handCount = player.Hand.Count
+                    handCount = player.Hand.Count,
+                    handMoveCount = player.HandMoveCount
                 };
             }
 

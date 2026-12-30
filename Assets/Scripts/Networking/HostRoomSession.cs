@@ -16,6 +16,7 @@ namespace Playcards4all.Networking
         private readonly Dictionary<string, string> _playerIdToConnection = new Dictionary<string, string>();
 
         private string _lastNotice;
+        private string _lastActorPlayerId;
 
         public RoomTableState Table { get; }
         public PlayerState HostPlayer { get; }
@@ -450,6 +451,7 @@ namespace Playcards4all.Networking
                     }
 
                     Table.RoomId = req.roomId.Trim().ToUpperInvariant();
+                    (_transport as IosNetworkTransport)?.UpdateAdvertisedRoomCode(Table.RoomId);
                     changed = true;
                     notice = "Room code updated for new players.";
                     break;
@@ -471,7 +473,7 @@ namespace Playcards4all.Networking
 
             if (changed)
             {
-                BroadcastSnapshots(notice);
+                BroadcastSnapshots(notice, actor.PlayerId);
             }
             else if (string.IsNullOrEmpty(error))
             {
@@ -518,9 +520,10 @@ namespace Playcards4all.Networking
             player.IsConnected = true;
         }
 
-        private void BroadcastSnapshots(string notice)
+        private void BroadcastSnapshots(string notice, string actorPlayerId = null)
         {
             _lastNotice = notice;
+            _lastActorPlayerId = actorPlayerId;
             NotifyHostSnapshot();
 
             foreach (var pair in _playerIdToConnection)
@@ -531,7 +534,7 @@ namespace Playcards4all.Networking
                     continue;
                 }
 
-                PlayerViewSnapshot snapshot = SnapshotBuilder.BuildForPlayer(Table, player, false, notice);
+                PlayerViewSnapshot snapshot = SnapshotBuilder.BuildForPlayer(Table, player, false, notice, _lastActorPlayerId);
                 string json = NetworkEnvelope.Pack(MessageTypes.StateSnapshot, snapshot.stateVersion, snapshot);
                 _transport.SendToClient(pair.Value, json);
             }
@@ -539,7 +542,7 @@ namespace Playcards4all.Networking
 
         private void NotifyHostSnapshot()
         {
-            PlayerViewSnapshot hostSnapshot = SnapshotBuilder.BuildForPlayer(Table, HostPlayer, false, _lastNotice);
+            PlayerViewSnapshot hostSnapshot = SnapshotBuilder.BuildForPlayer(Table, HostPlayer, false, _lastNotice, _lastActorPlayerId);
             HostSnapshotUpdated?.Invoke(hostSnapshot);
         }
 

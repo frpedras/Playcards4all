@@ -20,6 +20,9 @@ namespace Playcards4all.Players
         // Secret token used for same-device reconnection (host + owning client only).
         public string SessionToken { get; internal set; }
 
+        // Privacy-safe counter incremented on hand reorder so others see a subtle hand wiggle.
+        public int HandMoveCount { get; internal set; }
+
         public IReadOnlyList<TableCard> Hand => _hand;
 
         public PlayerState(string playerId, string username, int seatIndex, bool isHost, string sessionToken)
@@ -99,6 +102,7 @@ namespace Playcards4all.Players
             TableCard card = _hand[currentIndex];
             _hand.RemoveAt(currentIndex);
             _hand.Insert(clampedTarget, card);
+            HandMoveCount++;
             return true;
         }
 

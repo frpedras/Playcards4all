@@ -134,6 +134,7 @@ namespace Playcards4all.Networking
         public bool isConnected;
         public bool isBrowsingDiscard;
         public int handCount;
+        public int handMoveCount;
     }
 
     [Serializable]
@@ -156,6 +157,7 @@ namespace Playcards4all.Networking
         public DeckConfig deckConfig;
         public bool hostPaused;
         public string noticeText;
+        public string lastActorPlayerId;
 
         public string myPlayerId;
         public int mySeatIndex;
