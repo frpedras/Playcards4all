@@ -365,9 +365,9 @@ namespace Playcards4all.UI
             _tableRoot = UiFactory.CreateRect("TableRoot", _tableSafeRoot).gameObject;
             UiFactory.Stretch((RectTransform)_tableRoot.transform);
 
-            // Floating top controls placed in the front-camera band (no white bar behind the Dynamic Island).
+            // Floating top controls positioned cleanly below the top screen corners beside the front camera.
             RectTransform topBar = UiFactory.CreateRect("TopBar", _tableRoot.transform);
-            SetAnchors(topBar, 0.03f, 0.942f, 0.97f, 0.992f);
+            SetAnchors(topBar, 0.03f, 0.917f, 0.97f, 0.967f);
 
             Image roomPill = UiFactory.CreateElevatedCard("RoomBadgePill", topBar, AppTheme.Gold, AppTheme.GoldDark, 6f);
             RectTransform roomPillOuter = (RectTransform)roomPill.transform.parent;
@@ -413,7 +413,7 @@ namespace Playcards4all.UI
 
             // Compact loopback test bar for testing multi-device privacy & takeover right inside Unity Editor.
             Image testBar = UiFactory.CreatePanel("LoopbackTestBar", _tableRoot.transform, new Color(0.06f, 0.40f, 0.70f, 0.85f), true);
-            SetAnchors(testBar.rectTransform, 0.03f, 0.900f, 0.97f, 0.934f);
+            SetAnchors(testBar.rectTransform, 0.03f, 0.878f, 0.97f, 0.912f);
             testBar.gameObject.SetActive(showLoopbackBar);
 
             _viewIndicatorText = UiFactory.CreateText("ViewIndicator", testBar.transform, "View: Host", 19, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -436,9 +436,9 @@ namespace Playcards4all.UI
             SetAnchors(
                 _opponentsRoot,
                 0.03f,
-                showLoopbackBar ? 0.788f : 0.818f,
+                showLoopbackBar ? 0.768f : 0.796f,
                 0.97f,
-                showLoopbackBar ? 0.896f : 0.934f);
+                showLoopbackBar ? 0.874f : 0.911f);
 
             // Expanded tactile emerald felt card mat framed in crisp cream/white.
             Image matFrame = UiFactory.CreateElevatedCard("PlayAreaFrame", _tableRoot.transform, AppTheme.FeltBorder, AppTheme.FeltShadow, 10f);
@@ -447,7 +447,7 @@ namespace Playcards4all.UI
                 0.03f,
                 0.344f,
                 0.97f,
-                showLoopbackBar ? 0.782f : 0.812f);
+                showLoopbackBar ? 0.762f : 0.790f);
 
             RectTransform feltRt = UiFactory.CreateRect("PlayArea", matFrame.transform);
             _playAreaRect = feltRt;
