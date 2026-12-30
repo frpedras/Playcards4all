@@ -182,7 +182,12 @@ namespace Playcards4all.UI
             scaler.referenceResolution = new Vector2(1080f, 1920f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            Image bg = UiFactory.CreatePanel("Background", canvasGo.transform, new Color(0.08f, 0.30f, 0.21f, 1f), false);
+            // Bright cheerful sky-blue diagonal-striped arcade backdrop.
+            Image bg = UiFactory.CreateRect("Background", canvasGo.transform).gameObject.AddComponent<Image>();
+            bg.sprite = ProceduralCardSprites.SkyBackdrop;
+            bg.type = Image.Type.Tiled;
+            bg.pixelsPerUnitMultiplier = 0.85f;
+            bg.color = Color.white;
             UiFactory.Stretch(bg.rectTransform);
             bg.raycastTarget = false;
 
@@ -200,7 +205,7 @@ namespace Playcards4all.UI
             if (logoTexture != null)
             {
                 RectTransform logoRt = UiFactory.CreateRect("Cards4AllLogo", _lobbyRoot.transform);
-                SetAnchors(logoRt, 0.06f, 0.870f, 0.94f, 0.978f);
+                SetAnchors(logoRt, 0.04f, 0.866f, 0.96f, 0.992f);
                 var logoImg = logoRt.gameObject.AddComponent<Image>();
                 logoImg.sprite = Sprite.Create(
                     logoTexture,
@@ -209,6 +214,9 @@ namespace Playcards4all.UI
                     100f);
                 logoImg.preserveAspect = true;
                 logoImg.raycastTarget = false;
+                var shadow = logoRt.gameObject.AddComponent<Shadow>();
+                shadow.effectColor = new Color(0.03f, 0.26f, 0.50f, 0.38f);
+                shadow.effectDistance = new Vector2(0f, -6f);
             }
             else
             {
@@ -221,114 +229,119 @@ namespace Playcards4all.UI
                 _lobbyRoot.transform,
                 "The app provides the cards. You provide the rules.",
                 30,
-                new Color(0.84f, 0.94f, 0.87f, 0.95f),
+                Color.white,
                 TextAnchor.MiddleCenter,
-                FontStyle.Italic);
+                FontStyle.Bold);
             SetAnchors(subtitle.rectTransform, 0.06f, 0.822f, 0.94f, 0.868f);
+            var subShadow = subtitle.gameObject.AddComponent<Shadow>();
+            subShadow.effectColor = new Color(0.04f, 0.32f, 0.62f, 0.55f);
+            subShadow.effectDistance = new Vector2(0f, -3f);
 
-            // Username section.
-            Image userCard = UiFactory.CreatePanel("UsernameCard", _lobbyRoot.transform, new Color(0.05f, 0.17f, 0.13f, 0.95f), true);
-            SetAnchors(userCard.rectTransform, 0.06f, 0.695f, 0.94f, 0.810f);
+            // Username card (bright white elevated card).
+            Image userCard = UiFactory.CreateElevatedCard("UsernameCard", _lobbyRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 10f);
+            SetAnchors((RectTransform)userCard.transform.parent, 0.06f, 0.695f, 0.94f, 0.810f);
 
-            Text userLabel = UiFactory.CreateText("UserLabel", userCard.transform, "Your Name", 32, new Color(0.90f, 0.96f, 0.92f, 1f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text userLabel = UiFactory.CreateText("UserLabel", userCard.transform, "Your Name", 32, AppTheme.InkDark, TextAnchor.MiddleLeft, FontStyle.Bold);
             SetAnchors(userLabel.rectTransform, 0.05f, 0.58f, 0.95f, 0.94f);
 
             _usernameInput = UiFactory.CreateInputField("UsernameInput", userCard.transform, "Enter name...", "Host", 16, 40);
             SetAnchors((RectTransform)_usernameInput.transform, 0.05f, 0.10f, 0.95f, 0.56f);
 
-            // --- MODE 1: CREATE ROOM (Emerald / Green accent) ---
-            Image createFrame = UiFactory.CreatePanel("CreateCardFrame", _lobbyRoot.transform, new Color(0.28f, 0.78f, 0.48f, 0.90f), true);
-            SetAnchors(createFrame.rectTransform, 0.055f, 0.372f, 0.945f, 0.668f);
+            // --- MODE 1: CREATE ROOM (Bright white card + vibrant green header & CTA) ---
+            Image createCard = UiFactory.CreateElevatedCard("CreateCard", _lobbyRoot.transform, AppTheme.CardSurface, AppTheme.GreenDark, 12f);
+            SetAnchors((RectTransform)createCard.transform.parent, 0.055f, 0.372f, 0.945f, 0.668f);
 
-            Image createCard = UiFactory.CreatePanel("CreateCard", createFrame.transform, new Color(0.05f, 0.20f, 0.14f, 1f), true);
-            UiFactory.Stretch(createCard.rectTransform, 5f, 5f, 5f, 5f);
-
-            Image createHeaderBand = UiFactory.CreatePanel("CreateHeaderBand", createCard.transform, new Color(0.11f, 0.38f, 0.24f, 1f), true);
+            Image createHeaderBand = UiFactory.CreatePanel("CreateHeaderBand", createCard.transform, AppTheme.Green, true);
             SetAnchors(createHeaderBand.rectTransform, 0.03f, 0.76f, 0.97f, 0.96f);
 
             Text createHeader = UiFactory.CreateText("CreateHeader", createHeaderBand.transform, "CREATE ROOM", 36, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             SetAnchors(createHeader.rectTransform, 0.04f, 0f, 0.58f, 1f);
 
-            _lobbyDeckSummaryText = UiFactory.CreateText("DeckSummary", createHeaderBand.transform, string.Empty, 26, new Color(1f, 0.90f, 0.46f, 1f), TextAnchor.MiddleRight, FontStyle.Bold);
-            SetAnchors(_lobbyDeckSummaryText.rectTransform, 0.48f, 0f, 0.96f, 1f);
+            Image deckPill = UiFactory.CreatePanel("DeckSummaryPill", createHeaderBand.transform, AppTheme.Gold, true);
+            SetAnchors(deckPill.rectTransform, 0.52f, 0.14f, 0.97f, 0.86f);
+            _lobbyDeckSummaryText = UiFactory.CreateText("DeckSummary", deckPill.transform, string.Empty, 24, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(_lobbyDeckSummaryText.rectTransform, 6f, 0f, 6f, 0f);
 
-            Text deckLabel = UiFactory.CreateText("DeckLabel", createCard.transform, "Deck cards", 28, new Color(0.84f, 0.94f, 0.88f, 1f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text deckLabel = UiFactory.CreateText("DeckLabel", createCard.transform, "Deck cards", 28, AppTheme.InkDark, TextAnchor.MiddleLeft, FontStyle.Bold);
             SetAnchors(deckLabel.rectTransform, 0.05f, 0.59f, 0.95f, 0.73f);
 
-            // Compact row: [8] [9] [10] [Jokers: 0] — no ON/OFF or "(tap to cycle)" clutter.
-            _toggle8Btn = UiFactory.CreateButton("Toggle8", createCard.transform, "8", new Color(0.26f, 0.29f, 0.31f, 1f), Color.white, 42);
-            SetAnchors((RectTransform)_toggle8Btn.transform, 0.05f, 0.34f, 0.23f, 0.57f);
+            // Compact row: [8] [9] [10] [Jokers: 0] — grey when off, light green/gold when on.
+            _toggle8Btn = UiFactory.CreateButton("Toggle8", createCard.transform, "8", AppTheme.Grey, AppTheme.InkDark, 42);
+            SetAnchors((RectTransform)_toggle8Btn.transform, 0.05f, 0.33f, 0.23f, 0.58f);
             _toggle8Btn.onClick.AddListener(() =>
             {
                 _lobbyDeckConfig.include8 = !_lobbyDeckConfig.include8;
                 RefreshLobbyDeckButtons();
             });
 
-            _toggle9Btn = UiFactory.CreateButton("Toggle9", createCard.transform, "9", new Color(0.26f, 0.29f, 0.31f, 1f), Color.white, 42);
-            SetAnchors((RectTransform)_toggle9Btn.transform, 0.255f, 0.34f, 0.435f, 0.57f);
+            _toggle9Btn = UiFactory.CreateButton("Toggle9", createCard.transform, "9", AppTheme.Grey, AppTheme.InkDark, 42);
+            SetAnchors((RectTransform)_toggle9Btn.transform, 0.255f, 0.33f, 0.435f, 0.58f);
             _toggle9Btn.onClick.AddListener(() =>
             {
                 _lobbyDeckConfig.include9 = !_lobbyDeckConfig.include9;
                 RefreshLobbyDeckButtons();
             });
 
-            _toggle10Btn = UiFactory.CreateButton("Toggle10", createCard.transform, "10", new Color(0.26f, 0.29f, 0.31f, 1f), Color.white, 42);
-            SetAnchors((RectTransform)_toggle10Btn.transform, 0.46f, 0.34f, 0.64f, 0.57f);
+            _toggle10Btn = UiFactory.CreateButton("Toggle10", createCard.transform, "10", AppTheme.Grey, AppTheme.InkDark, 42);
+            SetAnchors((RectTransform)_toggle10Btn.transform, 0.46f, 0.33f, 0.64f, 0.58f);
             _toggle10Btn.onClick.AddListener(() =>
             {
                 _lobbyDeckConfig.include10 = !_lobbyDeckConfig.include10;
                 RefreshLobbyDeckButtons();
             });
 
-            _jokersBtn = UiFactory.CreateButton("ToggleJokers", createCard.transform, "Jokers: 0", new Color(0.26f, 0.29f, 0.31f, 1f), Color.white, 28);
-            SetAnchors((RectTransform)_jokersBtn.transform, 0.68f, 0.34f, 0.95f, 0.57f);
+            _jokersBtn = UiFactory.CreateButton("ToggleJokers", createCard.transform, "Jokers: 0", AppTheme.Grey, AppTheme.InkDark, 28);
+            SetAnchors((RectTransform)_jokersBtn.transform, 0.68f, 0.33f, 0.95f, 0.58f);
             _jokersBtn.onClick.AddListener(() =>
             {
                 _lobbyDeckConfig.jokerCount = (_lobbyDeckConfig.jokerCount + 1) % 3;
                 RefreshLobbyDeckButtons();
             });
 
-            Button createBtn = UiFactory.CreateButton("CreateRoomBtn", createCard.transform, "CREATE ROOM", new Color(0.18f, 0.62f, 0.36f, 1f), Color.white, 36);
-            SetAnchors((RectTransform)createBtn.transform, 0.05f, 0.06f, 0.95f, 0.26f);
+            Button createBtn = UiFactory.CreateButton("CreateRoomBtn", createCard.transform, "CREATE ROOM", AppTheme.Green, Color.white, 36);
+            SetAnchors((RectTransform)createBtn.transform, 0.05f, 0.05f, 0.95f, 0.26f);
             createBtn.onClick.AddListener(OnCreateRoomClicked);
 
-            // Clear visual divider between Create and Join modes.
-            Image leftLine = UiFactory.CreatePanel("DividerLeft", _lobbyRoot.transform, new Color(1f, 1f, 1f, 0.30f), false);
-            SetAnchors(leftLine.rectTransform, 0.08f, 0.334f, 0.41f, 0.337f);
+            // Crisp sunny divider pill between Create and Join modes.
+            Image leftLine = UiFactory.CreatePanel("DividerLeft", _lobbyRoot.transform, new Color(1f, 1f, 1f, 0.55f), false);
+            SetAnchors(leftLine.rectTransform, 0.08f, 0.334f, 0.40f, 0.338f);
             leftLine.raycastTarget = false;
 
-            Text orText = UiFactory.CreateText("OrLabel", _lobbyRoot.transform, "OR", 28, new Color(0.92f, 0.96f, 0.93f, 0.90f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            SetAnchors(orText.rectTransform, 0.42f, 0.314f, 0.58f, 0.358f);
+            Image orPill = UiFactory.CreatePanel("OrPill", _lobbyRoot.transform, Color.white, true);
+            SetAnchors(orPill.rectTransform, 0.42f, 0.314f, 0.58f, 0.358f);
+            orPill.raycastTarget = false;
+            Text orText = UiFactory.CreateText("OrLabel", orPill.transform, "OR", 26, AppTheme.BlueDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(orText.rectTransform);
 
-            Image rightLine = UiFactory.CreatePanel("DividerRight", _lobbyRoot.transform, new Color(1f, 1f, 1f, 0.30f), false);
-            SetAnchors(rightLine.rectTransform, 0.59f, 0.334f, 0.92f, 0.337f);
+            Image rightLine = UiFactory.CreatePanel("DividerRight", _lobbyRoot.transform, new Color(1f, 1f, 1f, 0.55f), false);
+            SetAnchors(rightLine.rectTransform, 0.60f, 0.334f, 0.92f, 0.338f);
             rightLine.raycastTarget = false;
 
-            // --- MODE 2: JOIN ROOM (Ocean Blue accent) ---
-            Image joinFrame = UiFactory.CreatePanel("JoinCardFrame", _lobbyRoot.transform, new Color(0.28f, 0.62f, 0.92f, 0.92f), true);
-            SetAnchors(joinFrame.rectTransform, 0.055f, 0.095f, 0.945f, 0.300f);
+            // --- MODE 2: JOIN ROOM (Bright white card + vibrant royal blue header & CTA) ---
+            Image joinCard = UiFactory.CreateElevatedCard("JoinCard", _lobbyRoot.transform, AppTheme.CardSurface, AppTheme.BlueDark, 12f);
+            SetAnchors((RectTransform)joinCard.transform.parent, 0.055f, 0.095f, 0.945f, 0.300f);
 
-            Image joinCard = UiFactory.CreatePanel("JoinCard", joinFrame.transform, new Color(0.06f, 0.14f, 0.24f, 1f), true);
-            UiFactory.Stretch(joinCard.rectTransform, 5f, 5f, 5f, 5f);
-
-            Image joinHeaderBand = UiFactory.CreatePanel("JoinHeaderBand", joinCard.transform, new Color(0.12f, 0.30f, 0.48f, 1f), true);
+            Image joinHeaderBand = UiFactory.CreatePanel("JoinHeaderBand", joinCard.transform, AppTheme.Blue, true);
             SetAnchors(joinHeaderBand.rectTransform, 0.03f, 0.62f, 0.97f, 0.94f);
 
             Text joinHeader = UiFactory.CreateText("JoinHeader", joinHeaderBand.transform, "JOIN ROOM", 36, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             SetAnchors(joinHeader.rectTransform, 0.04f, 0f, 0.60f, 1f);
 
-            Text joinSub = UiFactory.CreateText("JoinSub", joinHeaderBand.transform, "Offline Wi-Fi", 25, new Color(0.76f, 0.90f, 1f, 0.92f), TextAnchor.MiddleRight, FontStyle.Bold);
+            Text joinSub = UiFactory.CreateText("JoinSub", joinHeaderBand.transform, "Offline Wi-Fi", 25, new Color(0.90f, 0.96f, 1f, 1f), TextAnchor.MiddleRight, FontStyle.Bold);
             SetAnchors(joinSub.rectTransform, 0.55f, 0f, 0.96f, 1f);
 
             _joinCodeInput = UiFactory.CreateInputField("JoinCodeInput", joinCard.transform, "Code (e.g. K7P4)", string.Empty, 8, 38);
-            SetAnchors((RectTransform)_joinCodeInput.transform, 0.05f, 0.13f, 0.60f, 0.52f);
+            SetAnchors((RectTransform)_joinCodeInput.transform, 0.05f, 0.12f, 0.60f, 0.53f);
 
-            Button joinBtn = UiFactory.CreateButton("JoinRoomBtn", joinCard.transform, "JOIN", new Color(0.16f, 0.48f, 0.78f, 1f), Color.white, 36);
-            SetAnchors((RectTransform)joinBtn.transform, 0.64f, 0.13f, 0.95f, 0.52f);
+            Button joinBtn = UiFactory.CreateButton("JoinRoomBtn", joinCard.transform, "JOIN", AppTheme.Blue, Color.white, 36);
+            SetAnchors((RectTransform)joinBtn.transform, 0.64f, 0.12f, 0.95f, 0.53f);
             joinBtn.onClick.AddListener(OnJoinRoomFromLobbyClicked);
 
-            _lobbyErrorText = UiFactory.CreateText("LobbyError", _lobbyRoot.transform, string.Empty, 28, new Color(1f, 0.60f, 0.52f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            _lobbyErrorText = UiFactory.CreateText("LobbyError", _lobbyRoot.transform, string.Empty, 28, AppTheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(_lobbyErrorText.rectTransform, 0.06f, 0.020f, 0.94f, 0.088f);
+            var errShadow = _lobbyErrorText.gameObject.AddComponent<Shadow>();
+            errShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.70f);
+            errShadow.effectDistance = new Vector2(0f, -3f);
 
             RefreshLobbyDeckButtons();
         }
@@ -338,44 +351,46 @@ namespace Playcards4all.UI
             _tableRoot = UiFactory.CreateRect("TableRoot", _safeRoot).gameObject;
             UiFactory.Stretch((RectTransform)_tableRoot.transform);
 
-            // Top bar.
-            Image topBar = UiFactory.CreatePanel("TopBar", _tableRoot.transform, new Color(0.05f, 0.19f, 0.13f, 0.94f), true);
-            SetAnchors(topBar.rectTransform, 0.03f, 0.932f, 0.97f, 0.988f);
+            // Top bar (crisp white floating header).
+            Image topBar = UiFactory.CreateElevatedCard("TopBar", _tableRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 7f);
+            SetAnchors((RectTransform)topBar.transform.parent, 0.03f, 0.930f, 0.97f, 0.988f);
 
-            _roomBadgeText = UiFactory.CreateText("RoomBadge", topBar.transform, "Room ----", 23, new Color(1f, 0.88f, 0.42f, 1f), TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(_roomBadgeText.rectTransform, 0.03f, 0.50f, 0.42f, 0.96f);
+            Image roomPill = UiFactory.CreatePanel("RoomBadgePill", topBar.transform, AppTheme.Gold, true);
+            SetAnchors(roomPill.rectTransform, 0.02f, 0.48f, 0.36f, 0.93f);
+            _roomBadgeText = UiFactory.CreateText("RoomBadge", roomPill.transform, "Room ----", 22, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(_roomBadgeText.rectTransform, 6f, 0f, 6f, 0f);
 
-            _deckBadgeText = UiFactory.CreateText("DeckBadge", topBar.transform, "40 (No 8/9/10)", 19, new Color(0.86f, 0.94f, 0.88f, 1f), TextAnchor.MiddleLeft, FontStyle.Normal);
-            SetAnchors(_deckBadgeText.rectTransform, 0.03f, 0.06f, 0.44f, 0.52f);
+            _deckBadgeText = UiFactory.CreateText("DeckBadge", topBar.transform, "40 (No 8/9/10)", 20, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(_deckBadgeText.rectTransform, 0.03f, 0.04f, 0.43f, 0.46f);
 
-            Button gatherBtn = UiFactory.CreateButton("GatherBtn", topBar.transform, "Gather", new Color(0.62f, 0.32f, 0.18f, 1f), Color.white, 21);
-            SetAnchors((RectTransform)gatherBtn.transform, 0.45f, 0.16f, 0.70f, 0.84f);
+            Button gatherBtn = UiFactory.CreateButton("GatherBtn", topBar.transform, "Gather", AppTheme.Coral, Color.white, 22);
+            SetAnchors((RectTransform)gatherBtn.transform, 0.44f, 0.14f, 0.70f, 0.88f);
             gatherBtn.onClick.AddListener(OpenGatherConfirmModal);
 
-            _hostMenuBtn = UiFactory.CreateButton("MenuBtn", topBar.transform, "Room", new Color(0.18f, 0.36f, 0.48f, 1f), Color.white, 21);
-            SetAnchors((RectTransform)_hostMenuBtn.transform, 0.72f, 0.16f, 0.97f, 0.84f);
+            _hostMenuBtn = UiFactory.CreateButton("MenuBtn", topBar.transform, "Room", AppTheme.Blue, Color.white, 22);
+            SetAnchors((RectTransform)_hostMenuBtn.transform, 0.72f, 0.14f, 0.98f, 0.88f);
             _hostMenuBtn.onClick.AddListener(OpenRoomMenuModal);
 
             // Compact loopback test bar for testing multi-device privacy & takeover right inside Unity Editor.
-            Image testBar = UiFactory.CreatePanel("LoopbackTestBar", _tableRoot.transform, new Color(0.05f, 0.16f, 0.12f, 0.82f), true);
-            SetAnchors(testBar.rectTransform, 0.03f, 0.892f, 0.97f, 0.928f);
+            Image testBar = UiFactory.CreatePanel("LoopbackTestBar", _tableRoot.transform, new Color(0.06f, 0.40f, 0.70f, 0.85f), true);
+            SetAnchors(testBar.rectTransform, 0.03f, 0.892f, 0.97f, 0.926f);
 #if UNITY_IOS && !UNITY_EDITOR
             testBar.gameObject.SetActive(false);
 #endif
 
-            _viewIndicatorText = UiFactory.CreateText("ViewIndicator", testBar.transform, "View: Host", 19, new Color(0.85f, 0.95f, 0.88f, 1f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            _viewIndicatorText = UiFactory.CreateText("ViewIndicator", testBar.transform, "View: Host", 19, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             SetAnchors(_viewIndicatorText.rectTransform, 0.03f, 0f, 0.40f, 1f);
 
-            _addGuestBtn = UiFactory.CreateButton("AddGuestBtn", testBar.transform, "+ Guest", new Color(0.18f, 0.44f, 0.30f, 1f), Color.white, 19);
-            SetAnchors((RectTransform)_addGuestBtn.transform, 0.42f, 0.12f, 0.62f, 0.88f);
+            _addGuestBtn = UiFactory.CreateButton("AddGuestBtn", testBar.transform, "+ Guest", AppTheme.Green, Color.white, 18);
+            SetAnchors((RectTransform)_addGuestBtn.transform, 0.42f, 0.10f, 0.62f, 0.90f);
             _addGuestBtn.onClick.AddListener(SpawnLoopbackGuest);
 
-            _switchViewBtn = UiFactory.CreateButton("SwitchViewBtn", testBar.transform, "Switch View", new Color(0.24f, 0.34f, 0.50f, 1f), Color.white, 19);
-            SetAnchors((RectTransform)_switchViewBtn.transform, 0.64f, 0.12f, 0.85f, 0.88f);
+            _switchViewBtn = UiFactory.CreateButton("SwitchViewBtn", testBar.transform, "Switch View", AppTheme.Gold, AppTheme.InkDark, 18);
+            SetAnchors((RectTransform)_switchViewBtn.transform, 0.64f, 0.10f, 0.845f, 0.90f);
             _switchViewBtn.onClick.AddListener(CycleActiveView);
 
-            Button testTakeoverBtn = UiFactory.CreateButton("TestTakeoverBtn", testBar.transform, "Takeover", new Color(0.48f, 0.28f, 0.22f, 1f), Color.white, 17);
-            SetAnchors((RectTransform)testTakeoverBtn.transform, 0.86f, 0.12f, 0.985f, 0.88f);
+            Button testTakeoverBtn = UiFactory.CreateButton("TestTakeoverBtn", testBar.transform, "Takeover", AppTheme.Coral, Color.white, 16);
+            SetAnchors((RectTransform)testTakeoverBtn.transform, 0.86f, 0.10f, 0.985f, 0.90f);
             testTakeoverBtn.onClick.AddListener(OpenLoopbackTakeoverTester);
 
             // Opponent seats area (supports up to 7 opponents in up to 2 compact rows, each with mini card backs).
@@ -383,33 +398,42 @@ namespace Playcards4all.UI
             SetAnchors(_opponentsRoot, 0.03f, 0.760f, 0.97f, 0.888f);
 
             // Discard viewer banner.
-            _discardViewerBanner = UiFactory.CreateText("DiscardViewerBanner", _tableRoot.transform, string.Empty, 22, new Color(1f, 0.86f, 0.35f, 1f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            _discardViewerBanner = UiFactory.CreateText("DiscardViewerBanner", _tableRoot.transform, string.Empty, 22, AppTheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(_discardViewerBanner.rectTransform, 0.04f, 0.728f, 0.96f, 0.758f);
+            var discBannerShadow = _discardViewerBanner.gameObject.AddComponent<Shadow>();
+            discBannerShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.70f);
+            discBannerShadow.effectDistance = new Vector2(0f, -2f);
 
-            // Generous unobstructed central play area.
-            Image felt = UiFactory.CreatePanel("PlayArea", _tableRoot.transform, new Color(0.11f, 0.37f, 0.26f, 0.92f), true);
+            // Sunlit mint-emerald card mat framed in crisp cream/white.
+            Image matFrame = UiFactory.CreateElevatedCard("PlayAreaFrame", _tableRoot.transform, AppTheme.FeltBorder, AppTheme.FeltShadow, 10f);
+            SetAnchors((RectTransform)matFrame.transform.parent, 0.03f, 0.376f, 0.97f, 0.726f);
+
+            Image felt = UiFactory.CreatePanel("PlayArea", matFrame.transform, AppTheme.FeltBright, true);
             _playAreaRect = felt.rectTransform;
-            SetAnchors(_playAreaRect, 0.03f, 0.376f, 0.97f, 0.726f);
+            UiFactory.Stretch(_playAreaRect, 8f, 8f, 8f, 8f);
 
-            Text hint = UiFactory.CreateText("PlayAreaHint", _playAreaRect, "PLAY AREA", 24, new Color(1f, 1f, 1f, 0.14f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Text hint = UiFactory.CreateText("PlayAreaHint", _playAreaRect, "PLAY AREA", 26, new Color(1f, 1f, 1f, 0.24f), TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(hint.rectTransform, 0.20f, 0.42f, 0.80f, 0.58f);
 
             // Toast message strip.
-            _toastText = UiFactory.CreateText("ToastText", _tableRoot.transform, string.Empty, 22, new Color(0.92f, 0.97f, 0.92f, 0.95f), TextAnchor.MiddleCenter, FontStyle.Italic);
+            _toastText = UiFactory.CreateText("ToastText", _tableRoot.transform, string.Empty, 21, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(_toastText.rectTransform, 0.04f, 0.348f, 0.96f, 0.374f);
+            var toastShadow = _toastText.gameObject.AddComponent<Shadow>();
+            toastShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.55f);
+            toastShadow.effectDistance = new Vector2(0f, -2f);
 
-            // Deck (left), Action Log (middle), Discard (right) — cleanly outside the play area, right above your hand.
-            Image pilesBar = UiFactory.CreatePanel("PilesBar", _tableRoot.transform, new Color(0.06f, 0.22f, 0.15f, 0.78f), true);
-            SetAnchors(pilesBar.rectTransform, 0.03f, 0.244f, 0.97f, 0.346f);
+            // Deck (left), Action Log (middle), Discard (right) on a crisp white card tray.
+            Image pilesBar = UiFactory.CreateElevatedCard("PilesBar", _tableRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 8f);
+            SetAnchors((RectTransform)pilesBar.transform.parent, 0.03f, 0.244f, 0.97f, 0.346f);
 
             BuildActionLogPanel(pilesBar.rectTransform);
             BuildDeckWidget(pilesBar.rectTransform);
             BuildDiscardWidget(pilesBar.rectTransform);
 
-            // Bottom private hand area.
-            Image handPanel = UiFactory.CreatePanel("HandArea", _tableRoot.transform, new Color(0.05f, 0.19f, 0.13f, 0.92f), true);
+            // Bottom private hand tray (crisp bright white elevated tray).
+            Image handPanel = UiFactory.CreateElevatedCard("HandArea", _tableRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 10f);
             _handAreaRect = handPanel.rectTransform;
-            SetAnchors(_handAreaRect, 0.03f, 0.018f, 0.97f, 0.236f);
+            SetAnchors((RectTransform)handPanel.transform.parent, 0.03f, 0.018f, 0.97f, 0.236f);
 
             _handContentRect = UiFactory.CreateRect("HandCards", _handAreaRect);
             UiFactory.Stretch(_handContentRect, 12f, 10f, 12f, 10f);
@@ -428,14 +452,18 @@ namespace Playcards4all.UI
 
         private void BuildActionLogPanel(RectTransform parent)
         {
-            Image logBg = UiFactory.CreatePanel("ActionLogPanel", parent, new Color(0.03f, 0.12f, 0.09f, 0.88f), true);
-            SetAnchors(logBg.rectTransform, 0.195f, 0.08f, 0.805f, 0.92f);
+            Image logBorder = UiFactory.CreatePanel("ActionLogBorder", parent, AppTheme.InsetBorder, true);
+            SetAnchors(logBorder.rectTransform, 0.195f, 0.08f, 0.805f, 0.92f);
+            logBorder.raycastTarget = false;
+
+            Image logBg = UiFactory.CreatePanel("ActionLogPanel", logBorder.transform, AppTheme.InsetLight, true);
+            UiFactory.Stretch(logBg.rectTransform, 3f, 3f, 3f, 3f);
             logBg.raycastTarget = false;
 
-            Text header = UiFactory.CreateText("ActionLogHeader", logBg.transform, "ACTION LOG", 16, new Color(0.70f, 0.86f, 0.76f, 0.85f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text header = UiFactory.CreateText("ActionLogHeader", logBg.transform, "ACTION LOG", 16, AppTheme.BlueDark, TextAnchor.MiddleLeft, FontStyle.Bold);
             SetAnchors(header.rectTransform, 0.04f, 0.79f, 0.96f, 0.97f);
 
-            _actionLogText = UiFactory.CreateText("ActionLogText", logBg.transform, string.Empty, 18, new Color(0.90f, 0.96f, 0.91f, 0.96f), TextAnchor.LowerLeft, FontStyle.Normal);
+            _actionLogText = UiFactory.CreateText("ActionLogText", logBg.transform, string.Empty, 18, AppTheme.InkDark, TextAnchor.LowerLeft, FontStyle.Bold);
             SetAnchors(_actionLogText.rectTransform, 0.04f, 0.05f, 0.96f, 0.78f);
             _actionLogText.supportRichText = true;
             _actionLogText.lineSpacing = 1.08f;
@@ -454,8 +482,8 @@ namespace Playcards4all.UI
             var img = deckRt.gameObject.AddComponent<Image>();
             img.sprite = ProceduralCardSprites.CardBack;
 
-            Image countPill = UiFactory.CreatePanel("DeckCountPill", deckRt, new Color(0f, 0f, 0f, 0.65f), true);
-            SetAnchors(countPill.rectTransform, 0.12f, -0.22f, 0.88f, -0.02f);
+            Image countPill = UiFactory.CreatePanel("DeckCountPill", deckRt, AppTheme.BlueDark, true);
+            SetAnchors(countPill.rectTransform, 0.10f, -0.22f, 0.90f, -0.02f);
             countPill.raycastTarget = false;
 
             _deckCountText = UiFactory.CreateText("DeckCount", countPill.transform, "0", 20, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -489,10 +517,10 @@ namespace Playcards4all.UI
             var placeholder = discardRt.gameObject.AddComponent<Image>();
             placeholder.sprite = ProceduralCardSprites.RoundedPanel;
             placeholder.type = Image.Type.Sliced;
-            placeholder.color = new Color(0.06f, 0.21f, 0.14f, 0.72f);
+            placeholder.color = AppTheme.InsetLight;
 
-            Image countPill = UiFactory.CreatePanel("DiscardCountPill", discardRt, new Color(0f, 0f, 0f, 0.65f), true);
-            SetAnchors(countPill.rectTransform, 0.08f, -0.22f, 0.92f, -0.02f);
+            Image countPill = UiFactory.CreatePanel("DiscardCountPill", discardRt, AppTheme.CoralDark, true);
+            SetAnchors(countPill.rectTransform, 0.04f, -0.22f, 0.96f, -0.02f);
             countPill.raycastTarget = false;
 
             _discardCountText = UiFactory.CreateText("DiscardCount", countPill.transform, "Disc: 0", 19, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -525,40 +553,22 @@ namespace Playcards4all.UI
             SetToggleButtonVisual(_toggle10Btn, "10", _lobbyDeckConfig.include10);
 
             int jokers = _lobbyDeckConfig.ClampedJokerCount;
-            Image jokerImg = _jokersBtn.GetComponent<Image>();
-            jokerImg.color = jokers > 0
-                ? new Color(0.32f, 0.82f, 0.50f, 1f)
-                : new Color(0.29f, 0.32f, 0.35f, 1f);
-
-            Text jokerLabel = _jokersBtn.GetComponentInChildren<Text>();
-            if (jokerLabel != null)
-            {
-                jokerLabel.text = $"Jokers: {jokers}";
-                jokerLabel.color = jokers > 0 ? new Color(0.05f, 0.16f, 0.10f, 1f) : new Color(0.92f, 0.94f, 0.96f, 1f);
-            }
+            UiFactory.SetButtonPalette(
+                _jokersBtn,
+                jokers > 0 ? AppTheme.Gold : AppTheme.Grey,
+                AppTheme.InkDark,
+                $"Jokers: {jokers}");
 
             _lobbyDeckSummaryText.text = _lobbyDeckConfig.ToBadgeLabel();
         }
 
         private static void SetToggleButtonVisual(Button button, string name, bool enabled)
         {
-            var img = button.GetComponent<Image>();
-            Color bg = enabled
-                ? new Color(0.32f, 0.82f, 0.50f, 1f)
-                : new Color(0.29f, 0.32f, 0.35f, 1f);
-            img.color = bg;
-
-            ColorBlock colors = button.colors;
-            colors.highlightedColor = Color.Lerp(bg, Color.white, 0.12f);
-            colors.pressedColor = Color.Lerp(bg, Color.black, 0.18f);
-            button.colors = colors;
-
-            Text label = button.GetComponentInChildren<Text>();
-            if (label != null)
-            {
-                label.text = name;
-                label.color = enabled ? new Color(0.05f, 0.16f, 0.10f, 1f) : new Color(0.92f, 0.94f, 0.96f, 1f);
-            }
+            UiFactory.SetButtonPalette(
+                button,
+                enabled ? AppTheme.GreenLight : AppTheme.Grey,
+                enabled ? AppTheme.InkDark : AppTheme.InkMuted,
+                name);
         }
 
         private void OnCreateRoomClicked()
@@ -978,8 +988,8 @@ namespace Playcards4all.UI
 
                 bool isNewest = i == _actionLog.Count - 1;
                 sb.Append(isNewest
-                    ? $"<color=#FFFFFF>{_actionLog[i]}</color>"
-                    : $"<color=#BBD4C2>{_actionLog[i]}</color>");
+                    ? $"<color=#0F2744>{_actionLog[i]}</color>"
+                    : $"<color=#4E6782>{_actionLog[i]}</color>");
             }
 
             _actionLogText.text = sb.ToString();
@@ -1363,15 +1373,15 @@ namespace Playcards4all.UI
                 float yMin = bottomRowCount == 0 ? 0.12f : (isTopRow ? 0.52f : 0.04f);
                 float yMax = bottomRowCount == 0 ? 0.88f : (isTopRow ? 0.96f : 0.48f);
 
-                Color seatColor = opp.isConnected
-                    ? new Color(0.06f, 0.21f, 0.15f, 0.95f)
-                    : new Color(0.24f, 0.19f, 0.18f, 0.85f);
+                Color seatBgColor = opp.isConnected ? AppTheme.CardSurface : AppTheme.Grey;
+                Color seatLipColor = opp.isConnected ? AppTheme.CardSurfaceShadow : AppTheme.GreyDark;
 
-                Image seatBg = UiFactory.CreatePanel($"Seat_{opp.username}", _opponentsRoot, seatColor, true);
-                SetAnchors(seatBg.rectTransform, xMin + 0.01f, yMin, xMax - 0.01f, yMax);
+                Image seatBg = UiFactory.CreateElevatedCard($"Seat_{opp.username}", _opponentsRoot, seatBgColor, seatLipColor, 6f);
+                RectTransform seatOuter = (RectTransform)seatBg.transform.parent;
+                SetAnchors(seatOuter, xMin + 0.01f, yMin, xMax - 0.01f, yMax);
 
                 string title = opp.isHost ? $"{opp.username} (H)" : opp.username;
-                Text nameTxt = UiFactory.CreateText("Name", seatBg.transform, title, 19, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Text nameTxt = UiFactory.CreateText("Name", seatBg.transform, title, 19, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
                 SetAnchors(nameTxt.rectTransform, 0.04f, 0.72f, 0.96f, 0.97f);
 
                 // Mini fanned card backs (strictly hidden backs — never reveals card identities).
@@ -1382,10 +1392,11 @@ namespace Playcards4all.UI
                 string status = opp.isBrowsingDiscard
                     ? $"{opp.handCount} • Disc"
                     : (opp.isConnected ? $"{opp.handCount} cards" : "Offline");
-                Text statusTxt = UiFactory.CreateText("Status", seatBg.transform, status, 15, new Color(0.84f, 0.93f, 0.86f, 1f), TextAnchor.MiddleCenter);
+                Text statusTxt = UiFactory.CreateText("Status", seatBg.transform, status, 15, opp.isBrowsingDiscard ? AppTheme.CoralDark : AppTheme.InkMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 SetAnchors(statusTxt.rectTransform, 0.04f, 0.03f, 0.96f, 0.27f);
 
-                var btn = seatBg.gameObject.AddComponent<Button>();
+                var btn = seatOuter.gameObject.AddComponent<Button>();
+                btn.targetGraphic = seatBg;
                 string targetId = opp.playerId;
                 string targetName = opp.username;
                 int handCount = opp.handCount;
@@ -1396,7 +1407,7 @@ namespace Playcards4all.UI
                     PlayerId = opp.playerId,
                     Username = opp.username,
                     SeatIndex = opp.seatIndex,
-                    Root = seatBg.rectTransform,
+                    Root = seatOuter,
                     FanRoot = fanRoot
                 });
             }
@@ -2259,7 +2270,7 @@ namespace Playcards4all.UI
         {
             CloseModal();
 
-            Image dim = UiFactory.CreatePanel("ModalBackdrop", _overlayLayerRect, new Color(0f, 0f, 0f, 0.55f), false);
+            Image dim = UiFactory.CreatePanel("ModalBackdrop", _overlayLayerRect, new Color(0.04f, 0.14f, 0.26f, 0.58f), false);
             UiFactory.Stretch(dim.rectTransform);
             var backdropBtn = dim.gameObject.AddComponent<Button>();
             backdropBtn.onClick.AddListener(() =>
@@ -2268,13 +2279,17 @@ namespace Playcards4all.UI
                 onClose?.Invoke();
             });
 
-            Image panel = UiFactory.CreatePanel("ModalPanel", dim.transform, new Color(0.08f, 0.22f, 0.16f, 0.98f), true);
-            panel.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
-            panel.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            panel.rectTransform.sizeDelta = new Vector2(width, height);
+            Image panel = UiFactory.CreateElevatedCard("ModalPanel", dim.transform, AppTheme.DarkModalSurface, AppTheme.BlueDark, 12f);
+            RectTransform outer = (RectTransform)panel.transform.parent;
+            outer.anchorMin = new Vector2(0.5f, 0.5f);
+            outer.anchorMax = new Vector2(0.5f, 0.5f);
+            outer.sizeDelta = new Vector2(width, height);
 
-            Text titleText = UiFactory.CreateText("Title", panel.transform, title, 26, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            SetAnchors(titleText.rectTransform, 0.05f, 0.72f, 0.95f, 0.95f);
+            Image headerBand = UiFactory.CreatePanel("ModalHeader", panel.transform, AppTheme.Blue, true);
+            SetAnchors(headerBand.rectTransform, 0.03f, 0.72f, 0.97f, 0.95f);
+
+            Text titleText = UiFactory.CreateText("Title", headerBand.transform, title, 26, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(titleText.rectTransform, 12f, 0f, 12f, 0f);
 
             _activeModal = dim.gameObject;
             return panel.rectTransform;

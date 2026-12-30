@@ -71,20 +71,81 @@ namespace Playcards4all.UI
             Color textColor,
             int fontSize = 24)
         {
-            Image panel = CreatePanel(name, parent, background, true);
-            var button = panel.gameObject.AddComponent<Button>();
-            button.targetGraphic = panel;
+            // Glossy candy-style mobile button with chunky 3D bottom lip & top sheen.
+            Color lipColor = Color.Lerp(background, Color.black, 0.30f);
+            Image lip = CreatePanel(name, parent, lipColor, true);
+            var button = lip.gameObject.AddComponent<Button>();
+
+            Image face = CreatePanel("Face", lip.transform, background, true);
+            Stretch(face.rectTransform, 0f, 8f, 0f, 0f);
+            face.raycastTarget = false;
+
+            Image gloss = CreatePanel("Gloss", face.transform, new Color(1f, 1f, 1f, 0.24f), true);
+            gloss.rectTransform.anchorMin = new Vector2(0.03f, 0.54f);
+            gloss.rectTransform.anchorMax = new Vector2(0.97f, 0.94f);
+            gloss.rectTransform.offsetMin = Vector2.zero;
+            gloss.rectTransform.offsetMax = Vector2.zero;
+            gloss.raycastTarget = false;
+
+            button.targetGraphic = face;
 
             ColorBlock colors = button.colors;
-            colors.highlightedColor = Color.Lerp(background, Color.white, 0.12f);
-            colors.pressedColor = Color.Lerp(background, Color.black, 0.18f);
-            colors.disabledColor = new Color(background.r, background.g, background.b, 0.45f);
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.06f, 1.06f, 1.06f, 1f);
+            colors.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
+            colors.disabledColor = new Color(1f, 1f, 1f, 0.50f);
             button.colors = colors;
 
-            Text text = CreateText("Label", panel.transform, label, fontSize, textColor, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(text.rectTransform, 10f, 4f, 10f, 4f);
+            Text text = CreateText("Label", face.transform, label, fontSize, textColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(text.rectTransform, 10f, 2f, 10f, 2f);
 
             return button;
+        }
+
+        public static void SetButtonPalette(Button button, Color background, Color textColor, string labelText = null)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            Image lip = button.GetComponent<Image>();
+            if (lip != null)
+            {
+                lip.color = Color.Lerp(background, Color.black, 0.30f);
+            }
+
+            Transform faceTransform = button.transform.Find("Face");
+            if (faceTransform != null)
+            {
+                Image face = faceTransform.GetComponent<Image>();
+                if (face != null)
+                {
+                    face.color = background;
+                }
+            }
+            else if (lip != null)
+            {
+                lip.color = background;
+            }
+
+            Text label = button.GetComponentInChildren<Text>();
+            if (label != null)
+            {
+                label.color = textColor;
+                if (labelText != null)
+                {
+                    label.text = labelText;
+                }
+            }
+        }
+
+        public static Image CreateElevatedCard(string name, Transform parent, Color surfaceColor, Color lipColor, float lipHeight = 10f)
+        {
+            Image shadow = CreatePanel(name, parent, lipColor, true);
+            Image face = CreatePanel("Surface", shadow.transform, surfaceColor, true);
+            Stretch(face.rectTransform, 0f, lipHeight, 0f, 0f);
+            return face;
         }
 
         public static InputField CreateInputField(
@@ -95,16 +156,19 @@ namespace Playcards4all.UI
             int characterLimit = 16,
             int fontSize = 26)
         {
-            Image panel = CreatePanel(name, parent, new Color(0.04f, 0.14f, 0.10f, 0.95f), true);
-            var input = panel.gameObject.AddComponent<InputField>();
+            Image border = CreatePanel(name, parent, AppTheme.InsetBorder, true);
+            Image panel = CreatePanel("InputBg", border.transform, AppTheme.InsetLight, true);
+            Stretch(panel.rectTransform, 3f, 3f, 3f, 3f);
+
+            var input = border.gameObject.AddComponent<InputField>();
             input.targetGraphic = panel;
             input.characterLimit = characterLimit;
 
-            Text placeholder = CreateText("Placeholder", panel.transform, placeholderText, fontSize, new Color(0.70f, 0.78f, 0.74f, 0.65f), TextAnchor.MiddleLeft, FontStyle.Italic);
-            Stretch(placeholder.rectTransform, 20f, 6f, 20f, 6f);
+            Text placeholder = CreateText("Placeholder", panel.transform, placeholderText, fontSize, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Italic);
+            Stretch(placeholder.rectTransform, 20f, 4f, 20f, 4f);
 
-            Text text = CreateText("Text", panel.transform, initialValue ?? string.Empty, fontSize, Color.white, TextAnchor.MiddleLeft, FontStyle.Normal);
-            Stretch(text.rectTransform, 20f, 6f, 20f, 6f);
+            Text text = CreateText("Text", panel.transform, initialValue ?? string.Empty, fontSize, AppTheme.InkDark, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Stretch(text.rectTransform, 20f, 4f, 20f, 4f);
 
             input.placeholder = placeholder;
             input.textComponent = text;
@@ -133,8 +197,8 @@ namespace Playcards4all.UI
 
             bool isRed = cardData.Suit == Suit.Hearts || cardData.Suit == Suit.Diamonds;
             Color ink = cardData.IsJoker
-                ? new Color(0.55f, 0.18f, 0.65f, 1f)
-                : (isRed ? new Color(0.78f, 0.13f, 0.16f, 1f) : new Color(0.11f, 0.13f, 0.17f, 1f));
+                ? AppTheme.SuitJoker
+                : (isRed ? AppTheme.SuitRed : AppTheme.SuitBlack);
 
             string rankLabel = CardData.GetRankLabel(cardData.Rank);
             int cornerSize = Mathf.Max(14, Mathf.RoundToInt(size.y * 0.17f));

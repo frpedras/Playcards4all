@@ -9,6 +9,7 @@ namespace Playcards4all.UI
         private static Sprite _cardFace;
         private static Sprite _cardBack;
         private static Sprite _roundedPanel;
+        private static Sprite _skyBackdrop;
         private static readonly Dictionary<Suit, Sprite> _suitSprites = new Dictionary<Suit, Sprite>();
 
         public static Sprite CardFace
@@ -17,10 +18,23 @@ namespace Playcards4all.UI
             {
                 if (_cardFace == null)
                 {
-                    _cardFace = CreateRoundedRectSprite(128, 176, 18f, Color.white, new Color(0.80f, 0.82f, 0.86f, 1f), 4f);
+                    _cardFace = CreateRoundedRectSprite(128, 176, 20f, Color.white, new Color(0.76f, 0.82f, 0.90f, 1f), 4f);
                 }
 
                 return _cardFace;
+            }
+        }
+
+        public static Sprite SkyBackdrop
+        {
+            get
+            {
+                if (_skyBackdrop == null)
+                {
+                    _skyBackdrop = CreateStripedBackdropSprite(256, 256, AppTheme.SkyBlue, AppTheme.SkyStripe);
+                }
+
+                return _skyBackdrop;
             }
         }
 
@@ -112,10 +126,10 @@ namespace Playcards4all.UI
             float halfH = height * 0.5f;
             var pixels = new Color32[width * height];
 
-            Color outerWhite = new Color(0.95f, 0.96f, 0.98f, 1f);
-            Color navy = new Color(0.11f, 0.22f, 0.42f, 1f);
-            Color accent = new Color(0.18f, 0.34f, 0.60f, 1f);
-            Color gold = new Color(0.84f, 0.72f, 0.42f, 1f);
+            Color outerWhite = Color.white;
+            Color royalBlue = new Color(0.11f, 0.48f, 0.92f, 1f);
+            Color skyCyan = new Color(0.24f, 0.68f, 0.98f, 1f);
+            Color gold = new Color(1.00f, 0.82f, 0.16f, 1f);
 
             for (int y = 0; y < height; y++)
             {
@@ -126,15 +140,22 @@ namespace Playcards4all.UI
                     float outerD = SignedDistanceRoundedRect(px, py, halfW - 1f, halfH - 1f, radius);
                     float alpha = Mathf.Clamp01(0.5f - outerD);
 
-                    float innerD = SignedDistanceRoundedRect(px, py, halfW - 11f, halfH - 11f, Mathf.Max(4f, radius - 8f));
+                    float innerD = SignedDistanceRoundedRect(px, py, halfW - 10f, halfH - 10f, Mathf.Max(4f, radius - 7f));
                     Color c = outerWhite;
 
                     if (innerD < 0f)
                     {
-                        float pattern = Mathf.Sin((x + y) * 0.45f) * Mathf.Sin((x - y) * 0.45f);
-                        c = pattern > 0f ? navy : accent;
+                        // Playful diagonal arcade stripe + diamond motif.
+                        bool stripe = (((x + y) / 16) % 2) == 0;
+                        c = stripe ? royalBlue : skyCyan;
 
-                        if (innerD > -2.5f)
+                        float centerDiamond = (Mathf.Abs(px) * 1.15f + Mathf.Abs(py)) - 22f;
+                        if (centerDiamond < 0f)
+                        {
+                            c = centerDiamond > -4f ? outerWhite : gold;
+                        }
+
+                        if (innerD > -3.5f)
                         {
                             c = gold;
                         }
@@ -142,6 +163,29 @@ namespace Playcards4all.UI
 
                     c.a *= alpha;
                     pixels[(y * width) + x] = c;
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateStripedBackdropSprite(int width, int height, Color baseColor, Color stripeColor)
+        {
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Repeat
+            };
+
+            var pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    int band = ((x + y) / 32) % 2;
+                    pixels[(y * width) + x] = band == 0 ? baseColor : stripeColor;
                 }
             }
 
