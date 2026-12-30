@@ -117,7 +117,7 @@ namespace Playcards4all.UI
         {
             _table = new RoomTableState(LocalRoomId, DeckConfig.Default);
             _table.AddPlayer("You", true, out _localPlayer, out _);
-            _table.AddPlayer("Ana", false, out PlayerState ana, out _);
+            _table.AddPlayer("Mariana", false, out PlayerState mariana, out _);
             _table.AddPlayer("Bruno", false, out PlayerState bruno, out _);
             _table.AddPlayer("Carlos", false, out PlayerState carlos, out _);
 
@@ -125,7 +125,7 @@ namespace Playcards4all.UI
             for (int i = 0; i < 4; i++)
             {
                 _table.TryDrawCard(_localPlayer.PlayerId, out _);
-                _table.TryDrawCard(ana.PlayerId, out _);
+                _table.TryDrawCard(mariana.PlayerId, out _);
                 _table.TryDrawCard(bruno.PlayerId, out _);
                 _table.TryDrawCard(carlos.PlayerId, out _);
             }

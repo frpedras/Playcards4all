@@ -504,7 +504,7 @@ namespace Playcards4all.UI
                 return;
             }
 
-            string[] sampleNames = { "Ana", "Bruno", "Carlos", "Diogo", "Eva", "Filipe", "Gabi" };
+            string[] sampleNames = { "Mariana", "Bruno", "Carlos", "Diogo", "Eva", "Filipe", "Gabi" };
             string name = sampleNames[(_nextGuestNumber - 1) % sampleNames.Length];
             if (_hostSession.Table.FindPlayerByUsername(name) != null)
             {
