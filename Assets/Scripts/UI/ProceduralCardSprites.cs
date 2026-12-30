@@ -13,6 +13,7 @@ namespace Playcards4all.UI
         private static Sprite _infoIcon;
         private static Sprite _leaveIcon;
         private static Sprite _bottomHandShadow;
+        private static Sprite _circleDot;
         private static readonly Dictionary<Suit, Sprite> _suitSprites = new Dictionary<Suit, Sprite>();
 
         public static Sprite CardFace
@@ -103,6 +104,19 @@ namespace Playcards4all.UI
                 }
 
                 return _bottomHandShadow;
+            }
+        }
+
+        public static Sprite CircleDot
+        {
+            get
+            {
+                if (_circleDot == null)
+                {
+                    _circleDot = CreateCircleSprite(48);
+                }
+
+                return _circleDot;
             }
         }
 
@@ -383,6 +397,32 @@ namespace Playcards4all.UI
                     float d = Mathf.Min(door, arrow);
 
                     float alpha = Mathf.Clamp01(0.5f - (d / 0.05f));
+                    pixels[(y * size) + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateCircleSprite(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (((x + 0.5f) / size) * 2f) - 1f;
+                    float ny = (((y + 0.5f) / size) * 2f) - 1f;
+                    float d = Mathf.Sqrt((nx * nx) + (ny * ny)) - 0.86f;
+                    float alpha = Mathf.Clamp01(0.5f - (d / 0.08f));
                     pixels[(y * size) + x] = new Color(1f, 1f, 1f, alpha);
                 }
             }

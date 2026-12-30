@@ -1397,12 +1397,9 @@ namespace Playcards4all.UI
 
         private void RefreshOpponentSeats(PlayerViewSnapshot snapshot)
         {
-            foreach (OpponentSeatView view in _opponentViews)
+            for (int i = _opponentsRoot.childCount - 1; i >= 0; i--)
             {
-                if (view.Root != null)
-                {
-                    Destroy(view.Root.gameObject);
-                }
+                Destroy(_opponentsRoot.GetChild(i).gameObject);
             }
 
             _opponentViews.Clear();
@@ -1423,11 +1420,19 @@ namespace Playcards4all.UI
             int count = opponents.Count;
             if (count == 0)
             {
+                Image waitPill = UiFactory.CreatePanel("WaitingPill", _opponentsRoot, new Color(1f, 1f, 1f, 0.24f), true);
+                waitPill.raycastTarget = false;
+                waitPill.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                waitPill.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                waitPill.rectTransform.sizeDelta = new Vector2(440f, 56f);
+                Text waitTxt = UiFactory.CreateText("WaitingText", waitPill.transform, $"Waiting for players  •  {snapshot.roomId}", 22, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                UiFactory.Stretch(waitTxt.rectTransform, 12f, 0f, 12f, 0f);
                 return;
             }
 
             int topRowCount = count <= 4 ? count : Mathf.CeilToInt(count * 0.5f);
             int bottomRowCount = count - topRowCount;
+            bool compactRow = bottomRowCount > 0;
 
             for (int i = 0; i < count; i++)
             {
@@ -1436,32 +1441,80 @@ namespace Playcards4all.UI
                 int rowIndex = isTopRow ? i : i - topRowCount;
                 int rowCount = isTopRow ? topRowCount : bottomRowCount;
 
-                float xMin = rowIndex / (float)rowCount;
-                float xMax = (rowIndex + 1) / (float)rowCount;
-                float yMin = bottomRowCount == 0 ? 0.12f : (isTopRow ? 0.52f : 0.04f);
-                float yMax = bottomRowCount == 0 ? 0.88f : (isTopRow ? 0.96f : 0.48f);
+                // Keep badges compact and centered instead of stretching across the entire screen for 1-2 opponents.
+                float gap = 0.022f;
+                float maxSlotWidth = compactRow ? 0.30f : 0.38f;
+                float availablePerSlot = (1f - (gap * Mathf.Max(0, rowCount - 1))) / rowCount;
+                float slotWidth = Mathf.Min(maxSlotWidth, availablePerSlot);
+                float totalRowWidth = (rowCount * slotWidth) + (gap * Mathf.Max(0, rowCount - 1));
+                float rowStartX = 0.5f - (totalRowWidth * 0.5f);
 
-                Color seatBgColor = opp.isConnected ? AppTheme.CardSurface : AppTheme.Grey;
+                float xMin = rowStartX + (rowIndex * (slotWidth + gap));
+                float xMax = xMin + slotWidth;
+                float yMin = !compactRow ? 0.08f : (isTopRow ? 0.52f : 0.04f);
+                float yMax = !compactRow ? 0.92f : (isTopRow ? 0.96f : 0.48f);
+
+                Color seatBgColor = opp.isConnected ? AppTheme.CardSurface : new Color(0.88f, 0.91f, 0.95f, 0.94f);
                 Color seatLipColor = opp.isConnected ? AppTheme.CardSurfaceShadow : AppTheme.GreyDark;
 
                 Image seatBg = UiFactory.CreateElevatedCard($"Seat_{opp.username}", _opponentsRoot, seatBgColor, seatLipColor, 6f);
                 RectTransform seatOuter = (RectTransform)seatBg.transform.parent;
-                SetAnchors(seatOuter, xMin + 0.01f, yMin, xMax - 0.01f, yMax);
+                SetAnchors(seatOuter, xMin, yMin, xMax, yMax);
+                var seatShadow = seatOuter.gameObject.AddComponent<Shadow>();
+                seatShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.28f);
+                seatShadow.effectDistance = new Vector2(0f, -4f);
 
-                string title = opp.isHost ? $"{opp.username} (H)" : opp.username;
-                Text nameTxt = UiFactory.CreateText("Name", seatBg.transform, title, 19, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
-                SetAnchors(nameTxt.rectTransform, 0.04f, 0.72f, 0.96f, 0.97f);
+                // Connection / discard-browsing status dot at top-left.
+                RectTransform dotRt = UiFactory.CreateRect("StatusDot", seatBg.transform);
+                dotRt.anchorMin = new Vector2(0f, 1f);
+                dotRt.anchorMax = new Vector2(0f, 1f);
+                dotRt.pivot = new Vector2(0f, 1f);
+                float dotSize = compactRow ? 14f : 18f;
+                dotRt.sizeDelta = new Vector2(dotSize, dotSize);
+                dotRt.anchoredPosition = new Vector2(12f, -12f);
+                var dotImg = dotRt.gameObject.AddComponent<Image>();
+                dotImg.sprite = ProceduralCardSprites.CircleDot;
+                dotImg.color = opp.isBrowsingDiscard
+                    ? AppTheme.Coral
+                    : (opp.isConnected ? AppTheme.Green : AppTheme.GreyDark);
+                dotImg.raycastTarget = false;
 
-                // Mini fanned card backs (strictly hidden backs — never reveals card identities).
+                string title = opp.isHost ? $"{opp.username} ★" : opp.username;
+                Text nameTxt = UiFactory.CreateText(
+                    "Name",
+                    seatBg.transform,
+                    title,
+                    compactRow ? 20 : 25,
+                    opp.isConnected ? AppTheme.InkDark : AppTheme.InkMuted,
+                    TextAnchor.MiddleCenter,
+                    FontStyle.Bold);
+                SetAnchors(nameTxt.rectTransform, 0.14f, 0.66f, 0.86f, 0.96f);
+
+                // Larger mini fanned card backs (strictly hidden backs — never reveals card identities).
                 RectTransform fanRoot = UiFactory.CreateRect("CardBackFan", seatBg.transform);
-                SetAnchors(fanRoot, 0.06f, 0.26f, 0.94f, 0.72f);
-                BuildOpponentCardBackFan(fanRoot, opp.handCount, bottomRowCount > 0);
+                SetAnchors(fanRoot, 0.08f, 0.10f, 0.92f, 0.68f);
+                BuildOpponentCardBackFan(fanRoot, opp.handCount, compactRow);
 
-                string status = opp.isBrowsingDiscard
-                    ? $"{opp.handCount} • Disc"
-                    : (opp.isConnected ? $"{opp.handCount} cards" : "Offline");
-                Text statusTxt = UiFactory.CreateText("Status", seatBg.transform, status, 15, opp.isBrowsingDiscard ? AppTheme.CoralDark : AppTheme.InkMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                SetAnchors(statusTxt.rectTransform, 0.04f, 0.03f, 0.96f, 0.27f);
+                // Compact count pill anchored bottom-right.
+                Color countColor = opp.isBrowsingDiscard
+                    ? AppTheme.Coral
+                    : (opp.isConnected ? AppTheme.BlueDark : AppTheme.GreyDark);
+                Image countPill = UiFactory.CreatePanel("CountPill", seatBg.transform, countColor, true);
+                countPill.raycastTarget = false;
+                countPill.rectTransform.anchorMin = new Vector2(1f, 0f);
+                countPill.rectTransform.anchorMax = new Vector2(1f, 0f);
+                countPill.rectTransform.pivot = new Vector2(1f, 0f);
+                countPill.rectTransform.sizeDelta = compactRow ? new Vector2(44f, 28f) : new Vector2(54f, 34f);
+                countPill.rectTransform.anchoredPosition = new Vector2(-8f, 8f);
+                Text countTxt = UiFactory.CreateText(
+                    "Count",
+                    countPill.transform,
+                    opp.isConnected ? opp.handCount.ToString() : "—",
+                    compactRow ? 17 : 21,
+                    Color.white,
+                    TextAnchor.MiddleCenter,
+                    FontStyle.Bold);
+                UiFactory.Stretch(countTxt.rectTransform);
 
                 var btn = seatOuter.gameObject.AddComponent<Button>();
                 btn.targetGraphic = seatBg;
@@ -1489,8 +1542,8 @@ namespace Playcards4all.UI
                 return;
             }
 
-            Vector2 miniSize = compactRow ? new Vector2(26f, 36f) : new Vector2(36f, 50f);
-            float maxSpan = compactRow ? 100f : 150f;
+            Vector2 miniSize = compactRow ? new Vector2(30f, 42f) : new Vector2(46f, 64f);
+            float maxSpan = compactRow ? 110f : 170f;
             float step = visible > 1 ? Mathf.Min(miniSize.x * 0.56f, maxSpan / (visible - 1)) : 0f;
             float startX = -((visible - 1) * step) * 0.5f;
 
@@ -1500,8 +1553,8 @@ namespace Playcards4all.UI
                 RectTransform mini = UiFactory.CreateCardView($"Back_{i}", fanRoot, null, false, miniSize);
                 mini.anchorMin = new Vector2(0.5f, 0.5f);
                 mini.anchorMax = new Vector2(0.5f, 0.5f);
-                mini.anchoredPosition = new Vector2(startX + (i * step), -Mathf.Abs(t) * (compactRow ? 2f : 4f));
-                mini.localRotation = Quaternion.Euler(0f, 0f, -t * 11f);
+                mini.anchoredPosition = new Vector2(startX + (i * step), -Mathf.Abs(t) * (compactRow ? 2.5f : 5f));
+                mini.localRotation = Quaternion.Euler(0f, 0f, -t * 12f);
                 mini.GetComponent<Image>().raycastTarget = false;
             }
         }
