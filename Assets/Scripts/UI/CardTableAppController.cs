@@ -884,18 +884,19 @@ namespace Playcards4all.UI
             _overlayLayerRect.SetAsLastSibling();
             UiFactory.Stretch(_overlayLayerRect);
 
-            RectTransform panel = CreateModalPanel($"'{username}' is already in use", 560f, 270f);
+            RectTransform panel = CreateModalPanel($"'{username}' in use", 600f, 320f, null, AppTheme.Coral);
+            RectTransform body = CreateModalBody(panel);
 
-            Button confirmBtn = UiFactory.CreateButton("ConfirmRemoteTakeover", panel, "Replace Existing Player", new Color(0.60f, 0.28f, 0.20f, 1f), Color.white, 22);
-            SetAnchors((RectTransform)confirmBtn.transform, 0.08f, 0.42f, 0.92f, 0.68f);
+            Button confirmBtn = UiFactory.CreateButton("ConfirmRemoteTakeover", body, "Replace Existing Player", AppTheme.Coral, Color.white, 26);
+            SetAnchors((RectTransform)confirmBtn.transform, 0f, 0.54f, 1f, 0.98f);
             confirmBtn.onClick.AddListener(() =>
             {
                 CloseModal();
                 client.ConfirmTakeover(roomCode, username);
             });
 
-            Button cancelBtn = UiFactory.CreateButton("CancelRemoteTakeover", panel, "Choose Another Name", new Color(0.24f, 0.30f, 0.34f, 1f), Color.white, 22);
-            SetAnchors((RectTransform)cancelBtn.transform, 0.08f, 0.10f, 0.92f, 0.36f);
+            Button cancelBtn = UiFactory.CreateButton("CancelRemoteTakeover", body, "Choose Another Name", AppTheme.Grey, AppTheme.InkDark, 26);
+            SetAnchors((RectTransform)cancelBtn.transform, 0f, 0.02f, 1f, 0.46f);
             cancelBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2348,10 +2349,11 @@ namespace Playcards4all.UI
 
         private void OpenPlayFaceChoiceModal(DragSource source, string cardId, Vector2 canonicalPos)
         {
-            RectTransform panel = CreateModalPanel("Drop Face Option", 440f, 260f);
+            RectTransform panel = CreateModalPanel("Drop Face Option", 560f, 300f, null, AppTheme.Green);
+            RectTransform body = CreateModalBody(panel);
 
-            Button faceUpBtn = UiFactory.CreateButton("FaceUpBtn", panel, "Drop Face Up", new Color(0.18f, 0.48f, 0.34f, 1f), Color.white, 24);
-            SetAnchors((RectTransform)faceUpBtn.transform, 0.08f, 0.42f, 0.92f, 0.68f);
+            Button faceUpBtn = UiFactory.CreateButton("FaceUpBtn", body, "Drop Face Up", AppTheme.Green, Color.white, 26);
+            SetAnchors((RectTransform)faceUpBtn.transform, 0f, 0.54f, 1f, 0.98f);
             faceUpBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2365,8 +2367,8 @@ namespace Playcards4all.UI
                 });
             });
 
-            Button faceDownBtn = UiFactory.CreateButton("FaceDownBtn", panel, "Drop Face Down", new Color(0.16f, 0.28f, 0.46f, 1f), Color.white, 24);
-            SetAnchors((RectTransform)faceDownBtn.transform, 0.08f, 0.10f, 0.92f, 0.36f);
+            Button faceDownBtn = UiFactory.CreateButton("FaceDownBtn", body, "Drop Face Down", AppTheme.Blue, Color.white, 26);
+            SetAnchors((RectTransform)faceDownBtn.transform, 0f, 0.02f, 1f, 0.46f);
             faceDownBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2383,10 +2385,11 @@ namespace Playcards4all.UI
 
         private void OpenDeckReturnModal(DragSource source, string cardId)
         {
-            RectTransform panel = CreateModalPanel("Return Card to Deck", 440f, 260f);
+            RectTransform panel = CreateModalPanel("Return to Deck", 560f, 300f, null, AppTheme.Blue);
+            RectTransform body = CreateModalBody(panel);
 
-            Button topBtn = UiFactory.CreateButton("TopBtn", panel, "Return to Top", new Color(0.18f, 0.48f, 0.34f, 1f), Color.white, 24);
-            SetAnchors((RectTransform)topBtn.transform, 0.08f, 0.42f, 0.92f, 0.68f);
+            Button topBtn = UiFactory.CreateButton("TopBtn", body, "Return to Top", AppTheme.Green, Color.white, 26);
+            SetAnchors((RectTransform)topBtn.transform, 0f, 0.54f, 1f, 0.98f);
             topBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2399,8 +2402,8 @@ namespace Playcards4all.UI
                 });
             });
 
-            Button bottomBtn = UiFactory.CreateButton("BottomBtn", panel, "Return to Bottom", new Color(0.16f, 0.28f, 0.46f, 1f), Color.white, 24);
-            SetAnchors((RectTransform)bottomBtn.transform, 0.08f, 0.10f, 0.92f, 0.36f);
+            Button bottomBtn = UiFactory.CreateButton("BottomBtn", body, "Return to Bottom", AppTheme.Blue, Color.white, 26);
+            SetAnchors((RectTransform)bottomBtn.transform, 0f, 0.02f, 1f, 0.46f);
             bottomBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2416,18 +2419,19 @@ namespace Playcards4all.UI
 
         private void OpenDeckMenu()
         {
-            RectTransform panel = CreateModalPanel("Deck Options", 460f, 310f);
+            RectTransform panel = CreateModalPanel("Deck Options", 560f, 310f, null, AppTheme.Blue);
+            RectTransform body = CreateModalBody(panel);
 
-            Button shuffleBtn = UiFactory.CreateButton("ShuffleBtn", panel, "Shuffle Deck", AppTheme.Green, Color.white, 26);
-            SetAnchors((RectTransform)shuffleBtn.transform, 0.08f, 0.44f, 0.92f, 0.67f);
+            Button shuffleBtn = UiFactory.CreateButton("ShuffleBtn", body, "Shuffle Deck", AppTheme.Green, Color.white, 28);
+            SetAnchors((RectTransform)shuffleBtn.transform, 0f, 0.54f, 1f, 0.98f);
             shuffleBtn.onClick.AddListener(() =>
             {
                 CloseModal();
                 SendAction(new ActionRequestMessage { action = RoomActionType.ShuffleDeck });
             });
 
-            Button gatherBtn = UiFactory.CreateButton("GatherOptionBtn", panel, "Gather & Shuffle All", AppTheme.Coral, Color.white, 26);
-            SetAnchors((RectTransform)gatherBtn.transform, 0.08f, 0.14f, 0.92f, 0.37f);
+            Button gatherBtn = UiFactory.CreateButton("GatherOptionBtn", body, "Gather & Shuffle All", AppTheme.Coral, Color.white, 28);
+            SetAnchors((RectTransform)gatherBtn.transform, 0f, 0.02f, 1f, 0.46f);
             gatherBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2507,20 +2511,24 @@ namespace Playcards4all.UI
 
         private void OpenGatherConfirmModal()
         {
-            RectTransform panel = CreateModalPanel("Gather & Shuffle All?", 500f, 240f);
+            RectTransform panel = CreateModalPanel("Gather & Shuffle?", 600f, 300f, null, AppTheme.Coral);
+            RectTransform body = CreateModalBody(panel);
 
-            Button yesBtn = UiFactory.CreateButton("ConfirmGather", panel, "Yes, Reset Round", new Color(0.66f, 0.26f, 0.18f, 1f), Color.white, 24);
-            SetAnchors((RectTransform)yesBtn.transform, 0.08f, 0.24f, 0.56f, 0.58f);
+            Text desc = UiFactory.CreateText("GatherDesc", body, "Collect every card from all hands, table, and discard back into the deck?", 24, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(desc.rectTransform, 0.02f, 0.50f, 0.98f, 0.98f);
+
+            Button cancelBtn = UiFactory.CreateButton("CancelGather", body, "Cancel", AppTheme.Grey, AppTheme.InkDark, 26);
+            SetAnchors((RectTransform)cancelBtn.transform, 0f, 0.02f, 0.47f, 0.44f);
+            cancelBtn.onClick.AddListener(CloseModal);
+
+            Button yesBtn = UiFactory.CreateButton("ConfirmGather", body, "Reset Round", AppTheme.Red, Color.white, 26);
+            SetAnchors((RectTransform)yesBtn.transform, 0.53f, 0.02f, 1f, 0.44f);
             yesBtn.onClick.AddListener(() =>
             {
                 CloseModal();
                 _selectedHandCardId = null;
                 SendAction(new ActionRequestMessage { action = RoomActionType.GatherAndShuffle });
             });
-
-            Button cancelBtn = UiFactory.CreateButton("CancelGather", panel, "Cancel", new Color(0.26f, 0.30f, 0.33f, 1f), Color.white, 24);
-            SetAnchors((RectTransform)cancelBtn.transform, 0.60f, 0.24f, 0.92f, 0.58f);
-            cancelBtn.onClick.AddListener(CloseModal);
         }
 
         private void OpenRoomMenuModal()
@@ -2528,9 +2536,10 @@ namespace Playcards4all.UI
             bool isHostView = _activeGuestView == null;
             if (!isHostView)
             {
-                RectTransform leavePanel = CreateModalPanel("Leave Room?", 440f, 220f);
-                Button leaveBtn = UiFactory.CreateButton("LeaveConfirm", leavePanel, "Leave (Drop Face-Down)", new Color(0.62f, 0.24f, 0.20f, 1f), Color.white, 22);
-                SetAnchors((RectTransform)leaveBtn.transform, 0.08f, 0.24f, 0.92f, 0.60f);
+                RectTransform leavePanel = CreateModalPanel("Leave Room?", 560f, 270f, null, AppTheme.Red);
+                RectTransform leaveBody = CreateModalBody(leavePanel);
+                Button leaveBtn = UiFactory.CreateButton("LeaveConfirm", leaveBody, "Leave (Drop Face-Down)", AppTheme.Red, Color.white, 25);
+                SetAnchors((RectTransform)leaveBtn.transform, 0f, 0.14f, 1f, 0.86f);
                 leaveBtn.onClick.AddListener(() =>
                 {
                     CloseModal();
@@ -2539,10 +2548,11 @@ namespace Playcards4all.UI
                 return;
             }
 
-            RectTransform panel = CreateModalPanel($"Host Room ({_currentSnapshot.roomId})", 520f, 340f);
+            RectTransform panel = CreateModalPanel($"Host Room ({_currentSnapshot.roomId})", 580f, 320f, null, AppTheme.Blue);
+            RectTransform body = CreateModalBody(panel);
 
-            Button regenBtn = UiFactory.CreateButton("RegenCode", panel, "Generate New Room Code", new Color(0.18f, 0.42f, 0.54f, 1f), Color.white, 23);
-            SetAnchors((RectTransform)regenBtn.transform, 0.08f, 0.48f, 0.92f, 0.68f);
+            Button regenBtn = UiFactory.CreateButton("RegenCode", body, "Generate New Room Code", AppTheme.Blue, Color.white, 25);
+            SetAnchors((RectTransform)regenBtn.transform, 0f, 0.54f, 1f, 0.98f);
             regenBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2553,8 +2563,8 @@ namespace Playcards4all.UI
                 });
             });
 
-            Button endBtn = UiFactory.CreateButton("EndRoom", panel, "End Room & Return to Lobby", new Color(0.64f, 0.22f, 0.20f, 1f), Color.white, 23);
-            SetAnchors((RectTransform)endBtn.transform, 0.08f, 0.16f, 0.92f, 0.36f);
+            Button endBtn = UiFactory.CreateButton("EndRoom", body, "End Room & Return to Lobby", AppTheme.Red, Color.white, 25);
+            SetAnchors((RectTransform)endBtn.transform, 0f, 0.02f, 1f, 0.46f);
             endBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2565,10 +2575,11 @@ namespace Playcards4all.UI
         private void OpenOpponentSeatMenu(string targetPlayerId, string targetName, int handCount)
         {
             bool isHostView = _activeGuestView == null;
-            RectTransform panel = CreateModalPanel($"{targetName} ({handCount} cards)", 520f, isHostView ? 300f : 230f);
+            RectTransform panel = CreateModalPanel($"{targetName} ({handCount} cards)", 580f, isHostView ? 320f : 260f, null, AppTheme.Blue);
+            RectTransform body = CreateModalBody(panel);
 
-            Button requestBtn = UiFactory.CreateButton("RequestCard", panel, "Request Random Card", new Color(0.18f, 0.44f, 0.56f, 1f), Color.white, 24);
-            SetAnchors((RectTransform)requestBtn.transform, 0.08f, isHostView ? 0.44f : 0.26f, 0.92f, isHostView ? 0.68f : 0.60f);
+            Button requestBtn = UiFactory.CreateButton("RequestCard", body, "Request Random Card", AppTheme.Blue, Color.white, 26);
+            SetAnchors((RectTransform)requestBtn.transform, 0f, isHostView ? 0.54f : 0.14f, 1f, isHostView ? 0.98f : 0.86f);
             requestBtn.interactable = handCount > 0;
             requestBtn.onClick.AddListener(() =>
             {
@@ -2583,8 +2594,8 @@ namespace Playcards4all.UI
 
             if (isHostView)
             {
-                Button kickBtn = UiFactory.CreateButton("KickPlayer", panel, "Remove Player (Drop Face-Down)", new Color(0.60f, 0.24f, 0.20f, 1f), Color.white, 21);
-                SetAnchors((RectTransform)kickBtn.transform, 0.08f, 0.14f, 0.92f, 0.38f);
+                Button kickBtn = UiFactory.CreateButton("KickPlayer", body, "Remove Player (Drop Face-Down)", AppTheme.Red, Color.white, 24);
+                SetAnchors((RectTransform)kickBtn.transform, 0f, 0.02f, 1f, 0.46f);
                 kickBtn.onClick.AddListener(() =>
                 {
                     CloseModal();
@@ -2599,10 +2610,11 @@ namespace Playcards4all.UI
 
         private void OpenIncomingRequestModal(PendingRequestDto req)
         {
-            RectTransform panel = CreateModalPanel($"{req.requesterUsername} wants 1 random card", 560f, 250f);
+            RectTransform panel = CreateModalPanel($"{req.requesterUsername} wants 1 random card", 600f, 270f, null, AppTheme.Gold);
+            RectTransform body = CreateModalBody(panel);
 
-            Button yesBtn = UiFactory.CreateButton("AcceptReq", panel, "Yes", new Color(0.18f, 0.50f, 0.34f, 1f), Color.white, 26);
-            SetAnchors((RectTransform)yesBtn.transform, 0.08f, 0.22f, 0.47f, 0.56f);
+            Button yesBtn = UiFactory.CreateButton("AcceptReq", body, "Yes", AppTheme.Green, Color.white, 28);
+            SetAnchors((RectTransform)yesBtn.transform, 0f, 0.14f, 0.47f, 0.86f);
             yesBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2615,8 +2627,8 @@ namespace Playcards4all.UI
                 });
             });
 
-            Button noBtn = UiFactory.CreateButton("DeclineReq", panel, "No", new Color(0.60f, 0.22f, 0.22f, 1f), Color.white, 26);
-            SetAnchors((RectTransform)noBtn.transform, 0.53f, 0.22f, 0.92f, 0.56f);
+            Button noBtn = UiFactory.CreateButton("DeclineReq", body, "No", AppTheme.Coral, Color.white, 28);
+            SetAnchors((RectTransform)noBtn.transform, 0.53f, 0.14f, 1f, 0.86f);
             noBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2698,12 +2710,13 @@ namespace Playcards4all.UI
                 return;
             }
 
-            RectTransform panel = CreateModalPanel("Test Seat Takeover", 520f, 300f);
-            InputField nameField = UiFactory.CreateInputField("TakeoverName", panel, "Username to take over...", string.Empty, 16, 26);
-            SetAnchors((RectTransform)nameField.transform, 0.08f, 0.44f, 0.92f, 0.68f);
+            RectTransform panel = CreateModalPanel("Test Seat Takeover", 580f, 320f, null, AppTheme.Coral);
+            RectTransform body = CreateModalBody(panel);
+            InputField nameField = UiFactory.CreateInputField("TakeoverName", body, "Username to take over...", string.Empty, 16, 28);
+            SetAnchors((RectTransform)nameField.transform, 0f, 0.54f, 1f, 0.96f);
 
-            Button goBtn = UiFactory.CreateButton("ConfirmTakeover", panel, "Confirm Takeover (New Device)", new Color(0.58f, 0.28f, 0.20f, 1f), Color.white, 22);
-            SetAnchors((RectTransform)goBtn.transform, 0.08f, 0.14f, 0.92f, 0.36f);
+            Button goBtn = UiFactory.CreateButton("ConfirmTakeover", body, "Confirm Takeover (New Device)", AppTheme.Coral, Color.white, 25);
+            SetAnchors((RectTransform)goBtn.transform, 0f, 0.02f, 1f, 0.46f);
             goBtn.onClick.AddListener(() =>
             {
                 string targetName = nameField.text;
