@@ -36,7 +36,7 @@ namespace Playcards4all.Editor
             PlistElementDict root = plist.root;
             root.SetString(
                 "NSLocalNetworkUsageDescription",
-                "Playcards4all uses the local wireless network to find nearby friends' card tables without needing internet access.");
+                "Cards 4 All uses the local wireless network to find nearby friends' card tables without needing internet access.");
 
             PlistElementArray bonjourServices = root.values.TryGetValue("NSBonjourServices", out PlistElement existing)
                 ? existing.AsArray()

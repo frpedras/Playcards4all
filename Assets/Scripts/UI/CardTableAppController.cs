@@ -196,8 +196,25 @@ namespace Playcards4all.UI
             _lobbyRoot = UiFactory.CreateRect("LobbyRoot", _safeRoot).gameObject;
             UiFactory.Stretch((RectTransform)_lobbyRoot.transform);
 
-            Text title = UiFactory.CreateText("Title", _lobbyRoot.transform, "Playcards4all", 78, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            SetAnchors(title.rectTransform, 0.06f, 0.875f, 0.94f, 0.960f);
+            Texture2D logoTexture = Resources.Load<Texture2D>("Cards4AllLogo");
+            if (logoTexture != null)
+            {
+                RectTransform logoRt = UiFactory.CreateRect("Cards4AllLogo", _lobbyRoot.transform);
+                SetAnchors(logoRt, 0.06f, 0.870f, 0.94f, 0.978f);
+                var logoImg = logoRt.gameObject.AddComponent<Image>();
+                logoImg.sprite = Sprite.Create(
+                    logoTexture,
+                    new Rect(0f, 0f, logoTexture.width, logoTexture.height),
+                    new Vector2(0.5f, 0.5f),
+                    100f);
+                logoImg.preserveAspect = true;
+                logoImg.raycastTarget = false;
+            }
+            else
+            {
+                Text title = UiFactory.CreateText("Title", _lobbyRoot.transform, "Cards 4 All", 78, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                SetAnchors(title.rectTransform, 0.06f, 0.875f, 0.94f, 0.960f);
+            }
 
             Text subtitle = UiFactory.CreateText(
                 "Subtitle",
@@ -207,7 +224,7 @@ namespace Playcards4all.UI
                 new Color(0.84f, 0.94f, 0.87f, 0.95f),
                 TextAnchor.MiddleCenter,
                 FontStyle.Italic);
-            SetAnchors(subtitle.rectTransform, 0.06f, 0.825f, 0.94f, 0.875f);
+            SetAnchors(subtitle.rectTransform, 0.06f, 0.822f, 0.94f, 0.868f);
 
             // Username section.
             Image userCard = UiFactory.CreatePanel("UsernameCard", _lobbyRoot.transform, new Color(0.05f, 0.17f, 0.13f, 0.95f), true);
