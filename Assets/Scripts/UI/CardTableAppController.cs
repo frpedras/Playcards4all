@@ -2671,41 +2671,32 @@ namespace Playcards4all.UI
         private void OpenRoomMenuModal()
         {
             bool isHostView = _activeGuestView == null;
-            if (!isHostView)
-            {
-                RectTransform leavePanel = CreateModalPanel("Leave Room?", 560f, 270f, null, AppTheme.Red);
-                RectTransform leaveBody = CreateModalBody(leavePanel);
-                Button leaveBtn = UiFactory.CreateButton("LeaveConfirm", leaveBody, "Leave (Drop Face-Down)", AppTheme.Red, Color.white, 25);
-                SetAnchors((RectTransform)leaveBtn.transform, 0f, 0.14f, 1f, 0.86f);
-                leaveBtn.onClick.AddListener(() =>
-                {
-                    CloseModal();
-                    SendAction(new ActionRequestMessage { action = RoomActionType.LeaveRoom });
-                });
-                return;
-            }
+            string title = isHostView ? "End Room?" : "Leave Room?";
+            string message = isHostView
+                ? "This will disconnect all players and return everyone to the lobby."
+                : "Your hand cards will be placed face-down on the table.";
+            string cancelLabel = isHostView ? "Cancel" : "Stay";
+            string confirmLabel = isHostView ? "End Room" : "Leave";
 
-            RectTransform panel = CreateModalPanel($"Host Room ({_currentSnapshot.roomId})", 580f, 320f, null, AppTheme.Blue);
+            RectTransform panel = CreateModalPanel(title, 600f, 300f, null, AppTheme.Red);
             RectTransform body = CreateModalBody(panel);
 
-            Button regenBtn = UiFactory.CreateButton("RegenCode", body, "Generate New Room Code", AppTheme.Blue, Color.white, 25);
-            SetAnchors((RectTransform)regenBtn.transform, 0f, 0.54f, 1f, 0.98f);
-            regenBtn.onClick.AddListener(() =>
+            Text desc = UiFactory.CreateText("LeaveDesc", body, message, 24, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(desc.rectTransform, 0.02f, 0.50f, 0.98f, 0.98f);
+
+            Button cancelBtn = UiFactory.CreateButton("CancelLeave", body, cancelLabel, AppTheme.Grey, AppTheme.InkDark, 26);
+            SetAnchors((RectTransform)cancelBtn.transform, 0f, 0.02f, 0.47f, 0.44f);
+            cancelBtn.onClick.AddListener(CloseModal);
+
+            Button confirmBtn = UiFactory.CreateButton("ConfirmLeave", body, confirmLabel, AppTheme.Red, Color.white, 26);
+            SetAnchors((RectTransform)confirmBtn.transform, 0.53f, 0.02f, 1f, 0.44f);
+            confirmBtn.onClick.AddListener(() =>
             {
                 CloseModal();
                 SendAction(new ActionRequestMessage
                 {
-                    action = RoomActionType.ChangeRoomId,
-                    roomId = RoomCodeGenerator.Generate(4)
+                    action = isHostView ? RoomActionType.EndRoom : RoomActionType.LeaveRoom
                 });
-            });
-
-            Button endBtn = UiFactory.CreateButton("EndRoom", body, "End Room & Return to Lobby", AppTheme.Red, Color.white, 25);
-            SetAnchors((RectTransform)endBtn.transform, 0f, 0.02f, 1f, 0.46f);
-            endBtn.onClick.AddListener(() =>
-            {
-                CloseModal();
-                SendAction(new ActionRequestMessage { action = RoomActionType.EndRoom });
             });
         }
 
