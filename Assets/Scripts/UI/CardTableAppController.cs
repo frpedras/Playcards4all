@@ -2349,11 +2349,33 @@ namespace Playcards4all.UI
 
         private void OpenPlayFaceChoiceModal(DragSource source, string cardId, Vector2 canonicalPos)
         {
-            RectTransform panel = CreateModalPanel("Drop Face Option", 560f, 300f, null, AppTheme.Green);
+            RectTransform panel = CreateModalPanel("Play Card", 620f, 390f, null, AppTheme.Green);
             RectTransform body = CreateModalBody(panel);
 
-            Button faceUpBtn = UiFactory.CreateButton("FaceUpBtn", body, "Drop Face Up", AppTheme.Green, Color.white, 26);
-            SetAnchors((RectTransform)faceUpBtn.transform, 0f, 0.54f, 1f, 0.98f);
+            bool faceUpIsDefault = source == DragSource.Hand;
+
+            Button faceUpBtn = CreateVisualChoiceTile(
+                "FaceUpTile",
+                body,
+                0f,
+                0.47f,
+                AppTheme.Green,
+                "Face Up",
+                faceUpIsDefault ? "DEFAULT" : null,
+                out RectTransform faceUpIconSlot);
+
+            RectTransform faceCardPreview = UiFactory.CreateCardView(
+                "FacePreview",
+                faceUpIconSlot,
+                new CardData(-1, Suit.Hearts, Rank.Ace),
+                true,
+                new Vector2(82f, 114f));
+            faceCardPreview.anchorMin = new Vector2(0.5f, 0.5f);
+            faceCardPreview.anchorMax = new Vector2(0.5f, 0.5f);
+            faceCardPreview.anchoredPosition = Vector2.zero;
+            faceCardPreview.localRotation = Quaternion.Euler(0f, 0f, -4f);
+            faceCardPreview.GetComponent<Image>().raycastTarget = false;
+
             faceUpBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2367,8 +2389,28 @@ namespace Playcards4all.UI
                 });
             });
 
-            Button faceDownBtn = UiFactory.CreateButton("FaceDownBtn", body, "Drop Face Down", AppTheme.Blue, Color.white, 26);
-            SetAnchors((RectTransform)faceDownBtn.transform, 0f, 0.02f, 1f, 0.46f);
+            Button faceDownBtn = CreateVisualChoiceTile(
+                "FaceDownTile",
+                body,
+                0.53f,
+                1f,
+                AppTheme.Blue,
+                "Face Down",
+                !faceUpIsDefault ? "DEFAULT" : null,
+                out RectTransform faceDownIconSlot);
+
+            RectTransform backCardPreview = UiFactory.CreateCardView(
+                "BackPreview",
+                faceDownIconSlot,
+                null,
+                false,
+                new Vector2(82f, 114f));
+            backCardPreview.anchorMin = new Vector2(0.5f, 0.5f);
+            backCardPreview.anchorMax = new Vector2(0.5f, 0.5f);
+            backCardPreview.anchoredPosition = Vector2.zero;
+            backCardPreview.localRotation = Quaternion.Euler(0f, 0f, 4f);
+            backCardPreview.GetComponent<Image>().raycastTarget = false;
+
             faceDownBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2385,11 +2427,19 @@ namespace Playcards4all.UI
 
         private void OpenDeckReturnModal(DragSource source, string cardId)
         {
-            RectTransform panel = CreateModalPanel("Return to Deck", 560f, 300f, null, AppTheme.Blue);
+            RectTransform panel = CreateModalPanel("Return to Deck", 620f, 390f, null, AppTheme.Blue);
             RectTransform body = CreateModalBody(panel);
 
-            Button topBtn = UiFactory.CreateButton("TopBtn", body, "Return to Top", AppTheme.Green, Color.white, 26);
-            SetAnchors((RectTransform)topBtn.transform, 0f, 0.54f, 1f, 0.98f);
+            Button topBtn = CreateVisualChoiceTile(
+                "TopTile",
+                body,
+                0f,
+                0.47f,
+                AppTheme.Green,
+                "↑ Top",
+                "DEFAULT",
+                out RectTransform topIconSlot);
+            BuildDeckReturnPreview(topIconSlot, false);
             topBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2402,8 +2452,16 @@ namespace Playcards4all.UI
                 });
             });
 
-            Button bottomBtn = UiFactory.CreateButton("BottomBtn", body, "Return to Bottom", AppTheme.Blue, Color.white, 26);
-            SetAnchors((RectTransform)bottomBtn.transform, 0f, 0.02f, 1f, 0.46f);
+            Button bottomBtn = CreateVisualChoiceTile(
+                "BottomTile",
+                body,
+                0.53f,
+                1f,
+                AppTheme.Blue,
+                "↓ Bottom",
+                null,
+                out RectTransform bottomIconSlot);
+            BuildDeckReturnPreview(bottomIconSlot, true);
             bottomBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2415,6 +2473,85 @@ namespace Playcards4all.UI
                     boolValue = true
                 });
             });
+        }
+
+        private static Button CreateVisualChoiceTile(
+            string name,
+            RectTransform parent,
+            float xMin,
+            float xMax,
+            Color bgColor,
+            string label,
+            string badgeText,
+            out RectTransform iconSlot)
+        {
+            Button btn = UiFactory.CreateButton(name, parent, string.Empty, bgColor, Color.white, 26);
+            SetAnchors((RectTransform)btn.transform, xMin, 0.02f, xMax, 0.98f);
+
+            Transform face = btn.transform.Find("Face");
+            Transform oldLabel = face != null ? face.Find("Label") : null;
+            if (oldLabel != null)
+            {
+                oldLabel.gameObject.SetActive(false);
+            }
+
+            Transform contentParent = face != null ? face : btn.transform;
+
+            if (!string.IsNullOrEmpty(badgeText))
+            {
+                Image badge = UiFactory.CreatePanel("DefaultBadge", contentParent, AppTheme.Gold, true);
+                badge.raycastTarget = false;
+                badge.rectTransform.anchorMin = new Vector2(0.5f, 1f);
+                badge.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+                badge.rectTransform.pivot = new Vector2(0.5f, 1f);
+                badge.rectTransform.anchoredPosition = new Vector2(0f, -10f);
+                badge.rectTransform.sizeDelta = new Vector2(116f, 28f);
+                Text badgeTxt = UiFactory.CreateText("BadgeText", badge.transform, badgeText, 16, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+                UiFactory.Stretch(badgeTxt.rectTransform);
+            }
+
+            iconSlot = UiFactory.CreateRect("IconSlot", contentParent);
+            SetAnchors(iconSlot, 0.08f, 0.28f, 0.92f, 0.86f);
+
+            Text title = UiFactory.CreateText("TileLabel", contentParent, label, 28, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(title.rectTransform, 0.06f, 0.05f, 0.94f, 0.27f);
+            var txtShadow = title.gameObject.AddComponent<Shadow>();
+            txtShadow.effectColor = new Color(0f, 0f, 0f, 0.30f);
+            txtShadow.effectDistance = new Vector2(0f, -2f);
+
+            return btn;
+        }
+
+        private static void BuildDeckReturnPreview(RectTransform slot, bool toBottom)
+        {
+            Vector2 cardSize = new Vector2(72f, 100f);
+
+            RectTransform deckBack = UiFactory.CreateCardView("StackBack", slot, null, false, cardSize);
+            deckBack.anchorMin = new Vector2(0.5f, 0.5f);
+            deckBack.anchorMax = new Vector2(0.5f, 0.5f);
+            deckBack.anchoredPosition = new Vector2(-10f, -6f);
+            deckBack.GetComponent<Image>().color = new Color(0.75f, 0.84f, 0.95f, 1f);
+            deckBack.GetComponent<Image>().raycastTarget = false;
+
+            RectTransform deckFront = UiFactory.CreateCardView("StackFront", slot, null, false, cardSize);
+            deckFront.anchorMin = new Vector2(0.5f, 0.5f);
+            deckFront.anchorMax = new Vector2(0.5f, 0.5f);
+            deckFront.anchoredPosition = new Vector2(-16f, 0f);
+            deckFront.GetComponent<Image>().raycastTarget = false;
+
+            Text arrow = UiFactory.CreateText(
+                "ReturnArrow",
+                slot,
+                toBottom ? "↓" : "↑",
+                58,
+                AppTheme.Gold,
+                TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+            arrow.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            arrow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            arrow.rectTransform.sizeDelta = new Vector2(64f, 80f);
+            arrow.rectTransform.anchoredPosition = new Vector2(46f, toBottom ? -12f : 12f);
+            UiFactory.AddCrispOutline(arrow, Color.black, 2.2f);
         }
 
         private void OpenDeckMenu()
