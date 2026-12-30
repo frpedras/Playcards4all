@@ -360,35 +360,45 @@ namespace Playcards4all.UI
             _tableRoot = UiFactory.CreateRect("TableRoot", _tableSafeRoot).gameObject;
             UiFactory.Stretch((RectTransform)_tableRoot.transform);
 
-            // Top bar placed all the way up into the front-camera band (code left, icons right, center clear for camera).
-            Image topBar = UiFactory.CreateElevatedCard("TopBar", _tableRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 7f);
-            SetAnchors((RectTransform)topBar.transform.parent, 0.03f, 0.940f, 0.97f, 0.992f);
+            // Floating top controls placed in the front-camera band (no white bar behind the Dynamic Island).
+            RectTransform topBar = UiFactory.CreateRect("TopBar", _tableRoot.transform);
+            SetAnchors(topBar, 0.03f, 0.942f, 0.97f, 0.992f);
 
-            Image roomPill = UiFactory.CreatePanel("RoomBadgePill", topBar.transform, AppTheme.Gold, true);
-            roomPill.rectTransform.anchorMin = new Vector2(0f, 0.14f);
-            roomPill.rectTransform.anchorMax = new Vector2(0f, 0.86f);
-            roomPill.rectTransform.pivot = new Vector2(0f, 0.5f);
-            roomPill.rectTransform.anchoredPosition = new Vector2(18f, 0f);
-            roomPill.rectTransform.sizeDelta = new Vector2(168f, 0f);
+            Image roomPill = UiFactory.CreateElevatedCard("RoomBadgePill", topBar, AppTheme.Gold, AppTheme.GoldDark, 6f);
+            RectTransform roomPillOuter = (RectTransform)roomPill.transform.parent;
+            roomPillOuter.anchorMin = new Vector2(0f, 0.08f);
+            roomPillOuter.anchorMax = new Vector2(0f, 0.92f);
+            roomPillOuter.pivot = new Vector2(0f, 0.5f);
+            roomPillOuter.anchoredPosition = new Vector2(8f, 0f);
+            roomPillOuter.sizeDelta = new Vector2(168f, 0f);
+            var pillShadow = roomPillOuter.gameObject.AddComponent<Shadow>();
+            pillShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.35f);
+            pillShadow.effectDistance = new Vector2(0f, -4f);
             _roomBadgeText = UiFactory.CreateText("RoomBadge", roomPill.transform, "----", 30, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_roomBadgeText.rectTransform, 6f, 0f, 6f, 0f);
 
-            _leaveBtn = UiFactory.CreateIconButton("LeaveBtn", topBar.transform, ProceduralCardSprites.LeaveIcon, AppTheme.Coral, Color.white, 11f);
+            _leaveBtn = UiFactory.CreateIconButton("LeaveBtn", topBar, ProceduralCardSprites.LeaveIcon, AppTheme.Coral, Color.white, 11f);
             RectTransform leaveRt = (RectTransform)_leaveBtn.transform;
-            leaveRt.anchorMin = new Vector2(1f, 0.12f);
-            leaveRt.anchorMax = new Vector2(1f, 0.88f);
+            leaveRt.anchorMin = new Vector2(1f, 0.06f);
+            leaveRt.anchorMax = new Vector2(1f, 0.94f);
             leaveRt.pivot = new Vector2(1f, 0.5f);
-            leaveRt.anchoredPosition = new Vector2(-18f, 0f);
+            leaveRt.anchoredPosition = new Vector2(-8f, 0f);
             leaveRt.sizeDelta = new Vector2(78f, 0f);
+            var leaveShadow = leaveRt.gameObject.AddComponent<Shadow>();
+            leaveShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.35f);
+            leaveShadow.effectDistance = new Vector2(0f, -4f);
             _leaveBtn.onClick.AddListener(OpenRoomMenuModal);
 
-            _infoBtn = UiFactory.CreateIconButton("InfoBtn", topBar.transform, ProceduralCardSprites.InfoIcon, AppTheme.Blue, Color.white, 11f);
+            _infoBtn = UiFactory.CreateIconButton("InfoBtn", topBar, ProceduralCardSprites.InfoIcon, AppTheme.Blue, Color.white, 11f);
             RectTransform infoRt = (RectTransform)_infoBtn.transform;
-            infoRt.anchorMin = new Vector2(1f, 0.12f);
-            infoRt.anchorMax = new Vector2(1f, 0.88f);
+            infoRt.anchorMin = new Vector2(1f, 0.06f);
+            infoRt.anchorMax = new Vector2(1f, 0.94f);
             infoRt.pivot = new Vector2(1f, 0.5f);
-            infoRt.anchoredPosition = new Vector2(-108f, 0f);
+            infoRt.anchoredPosition = new Vector2(-98f, 0f);
             infoRt.sizeDelta = new Vector2(78f, 0f);
+            var infoShadow = infoRt.gameObject.AddComponent<Shadow>();
+            infoShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.35f);
+            infoShadow.effectDistance = new Vector2(0f, -4f);
             _infoBtn.onClick.AddListener(OpenRoomInfoModal);
 
             bool showLoopbackBar = true;
@@ -461,13 +471,13 @@ namespace Playcards4all.UI
             handShadow.raycastTarget = false;
             SetAnchors(handShadow.rectTransform, -0.05f, -0.10f, 1.05f, 0.260f);
 
-            // Deck (left), Symbol Action Log (middle), Discard (right) on a crisp white tray.
-            Image pilesBar = UiFactory.CreateElevatedCard("PilesBar", _tableRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 8f);
-            SetAnchors((RectTransform)pilesBar.transform.parent, 0.03f, 0.228f, 0.97f, 0.336f);
+            // Floating Deck (left), frosted Action Log (middle), and Discard (right) directly over the sky backdrop.
+            RectTransform pilesRow = UiFactory.CreateRect("PilesBar", _tableRoot.transform);
+            SetAnchors(pilesRow, 0.03f, 0.228f, 0.97f, 0.336f);
 
-            BuildActionLogPanel(pilesBar.rectTransform);
-            BuildDeckWidget(pilesBar.rectTransform);
-            BuildDiscardWidget(pilesBar.rectTransform);
+            BuildActionLogPanel(pilesRow);
+            BuildDeckWidget(pilesRow);
+            BuildDiscardWidget(pilesRow);
 
             // Transparent bottom private hand area (no white tray) for fanned cards ("leque").
             _handAreaRect = UiFactory.CreateRect("HandArea", _tableRoot.transform);
@@ -490,11 +500,14 @@ namespace Playcards4all.UI
 
         private void BuildActionLogPanel(RectTransform parent)
         {
-            Image logBorder = UiFactory.CreatePanel("ActionLogBorder", parent, AppTheme.InsetBorder, true);
-            SetAnchors(logBorder.rectTransform, 0.195f, 0.08f, 0.805f, 0.92f);
+            Image logBorder = UiFactory.CreatePanel("ActionLogBorder", parent, new Color(1f, 1f, 1f, 0.65f), true);
+            SetAnchors(logBorder.rectTransform, 0.190f, 0.06f, 0.810f, 0.94f);
             logBorder.raycastTarget = false;
+            var logShadow = logBorder.gameObject.AddComponent<Shadow>();
+            logShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.28f);
+            logShadow.effectDistance = new Vector2(0f, -4f);
 
-            Image logBg = UiFactory.CreatePanel("ActionLogPanel", logBorder.transform, AppTheme.InsetLight, true);
+            Image logBg = UiFactory.CreatePanel("ActionLogPanel", logBorder.transform, new Color(0.95f, 0.985f, 1f, 0.88f), true);
             UiFactory.Stretch(logBg.rectTransform, 3f, 3f, 3f, 3f);
             logBg.raycastTarget = false;
 
