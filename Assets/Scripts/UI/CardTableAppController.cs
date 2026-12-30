@@ -34,7 +34,7 @@ namespace Playcards4all.UI
         }
 
         private static readonly Vector2 PlayCardSize = new Vector2(118f, 164f);
-        private static readonly Vector2 HandCardSize = new Vector2(142f, 196f);
+        private static readonly Vector2 HandCardSize = new Vector2(148f, 206f);
         private static readonly Vector2 PileSize = new Vector2(104f, 144f);
 
         private LocalLoopbackHub _loopbackHub;
@@ -1594,8 +1594,8 @@ namespace Playcards4all.UI
                 rt.localRotation = Quaternion.Euler(0f, 0f, slotAngle);
 
                 var cardShadow = rt.gameObject.AddComponent<Shadow>();
-                cardShadow.effectColor = new Color(0.03f, 0.22f, 0.42f, 0.36f);
-                cardShadow.effectDistance = new Vector2(0f, -6f);
+                cardShadow.effectColor = new Color(0.02f, 0.14f, 0.30f, 0.40f);
+                cardShadow.effectDistance = new Vector2(-4f, -6f);
 
                 var drag = rt.gameObject.AddComponent<CardDragWidget>();
                 string id = dto.publicInstanceId;
@@ -1625,15 +1625,15 @@ namespace Playcards4all.UI
             float x = startX + (index * step);
 
             float t = count > 1 ? ((index / (float)(count - 1)) * 2f) - 1f : 0f;
-            float maxAngle = Mathf.Min(16f, Mathf.Max(0, count - 1) * 2.4f);
+            float maxAngle = Mathf.Min(17f, Mathf.Max(0, count - 1) * 2.5f);
             angleZ = -t * maxAngle;
 
-            float arcDrop = Mathf.Min(34f, Mathf.Max(0, count - 1) * 4.5f);
-            float y = 12f - (t * t * arcDrop);
+            float arcDrop = Mathf.Min(32f, Mathf.Max(0, count - 1) * 4.2f);
+            float y = -12f - (t * t * arcDrop);
 
             if (selected)
             {
-                y += 40f;
+                y += 46f;
                 angleZ *= 0.35f;
             }
 

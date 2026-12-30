@@ -266,35 +266,39 @@ namespace Playcards4all.UI
 
             string rankLabel = CardData.GetRankLabel(cardData.Rank);
             int cornerSize = Mathf.Max(14, Mathf.RoundToInt(size.y * 0.17f));
+            float indexColumnX = size.x * 0.19f;
+            float topInsetY = size.y * 0.055f;
 
-            Text topRank = CreateText("TopRank", rt, rankLabel, cornerSize, ink, TextAnchor.UpperLeft, FontStyle.Bold);
+            // Classic playing-card corner index: Rank + small Suit stacked vertically on the top-left
+            // so tightly fanned cards never clip the suit symbol behind their right neighbor.
+            Text topRank = CreateText("TopRank", rt, rankLabel, cornerSize, ink, TextAnchor.UpperCenter, FontStyle.Bold);
             topRank.rectTransform.anchorMin = new Vector2(0f, 1f);
-            topRank.rectTransform.anchorMax = new Vector2(0.7f, 1f);
-            topRank.rectTransform.pivot = new Vector2(0f, 1f);
-            topRank.rectTransform.anchoredPosition = new Vector2(size.x * 0.10f, -size.y * 0.06f);
-            topRank.rectTransform.sizeDelta = new Vector2(0f, cornerSize * 1.4f);
+            topRank.rectTransform.anchorMax = new Vector2(0f, 1f);
+            topRank.rectTransform.pivot = new Vector2(0.5f, 1f);
+            topRank.rectTransform.anchoredPosition = new Vector2(indexColumnX, -topInsetY);
+            topRank.rectTransform.sizeDelta = new Vector2(size.x * 0.36f, cornerSize * 1.3f);
 
             RectTransform topSuitRt = CreateRect("TopSuit", rt);
             var topSuitImg = topSuitRt.gameObject.AddComponent<Image>();
             topSuitImg.sprite = ProceduralCardSprites.GetSuitSprite(cardData.Suit);
             topSuitImg.color = ink;
             topSuitImg.raycastTarget = false;
-            topSuitRt.anchorMin = new Vector2(1f, 1f);
-            topSuitRt.anchorMax = new Vector2(1f, 1f);
-            topSuitRt.pivot = new Vector2(1f, 1f);
-            float smallSuit = size.x * 0.24f;
+            topSuitRt.anchorMin = new Vector2(0f, 1f);
+            topSuitRt.anchorMax = new Vector2(0f, 1f);
+            topSuitRt.pivot = new Vector2(0.5f, 1f);
+            float smallSuit = size.x * 0.21f;
             topSuitRt.sizeDelta = new Vector2(smallSuit, smallSuit);
-            topSuitRt.anchoredPosition = new Vector2(-size.x * 0.09f, -size.y * 0.07f);
+            topSuitRt.anchoredPosition = new Vector2(indexColumnX, -(topInsetY + (cornerSize * 1.12f)));
 
             RectTransform centerSuitRt = CreateRect("CenterSuit", rt);
             var centerSuitImg = centerSuitRt.gameObject.AddComponent<Image>();
             centerSuitImg.sprite = ProceduralCardSprites.GetSuitSprite(cardData.Suit);
             centerSuitImg.color = ink;
             centerSuitImg.raycastTarget = false;
-            centerSuitRt.anchorMin = new Vector2(0.5f, 0.44f);
-            centerSuitRt.anchorMax = new Vector2(0.5f, 0.44f);
+            centerSuitRt.anchorMin = new Vector2(0.54f, 0.41f);
+            centerSuitRt.anchorMax = new Vector2(0.54f, 0.41f);
             centerSuitRt.pivot = new Vector2(0.5f, 0.5f);
-            float bigSuit = size.x * 0.48f;
+            float bigSuit = size.x * 0.44f;
             centerSuitRt.sizeDelta = new Vector2(bigSuit, bigSuit);
 
             return rt;

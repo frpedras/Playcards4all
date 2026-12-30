@@ -21,7 +21,7 @@ namespace Playcards4all.UI
             {
                 if (_cardFace == null)
                 {
-                    _cardFace = CreateRoundedRectSprite(128, 176, 20f, Color.white, new Color(0.76f, 0.82f, 0.90f, 1f), 4f);
+                    _cardFace = CreateRoundedRectSprite(128, 176, 20f, Color.white, new Color(0.68f, 0.76f, 0.86f, 1f), 4.5f);
                 }
 
                 return _cardFace;
