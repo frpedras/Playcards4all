@@ -321,10 +321,7 @@ final class PlaycardsLocalNetworkManager {
 
     private func makeDispatchData(from data: Data) -> dispatch_data_t {
         return data.withUnsafeBytes { rawBuffer in
-            guard let ptr = rawBuffer.baseAddress, rawBuffer.count > 0 else {
-                return dispatch_data_empty
-            }
-            return dispatch_data_create(ptr, rawBuffer.count, queue, nil)
+            return DispatchData(bytes: rawBuffer) as __DispatchData
         }
     }
 
