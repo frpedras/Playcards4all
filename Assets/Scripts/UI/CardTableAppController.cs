@@ -2588,48 +2588,28 @@ namespace Playcards4all.UI
             int discardCount = _currentSnapshot.discardPile != null ? _currentSnapshot.discardPile.Length : 0;
             int handsTotal = 0;
             int playerCount = _currentSnapshot.players != null ? _currentSnapshot.players.Length : 0;
-
-            var playerList = new System.Text.StringBuilder();
             if (_currentSnapshot.players != null)
             {
                 for (int i = 0; i < _currentSnapshot.players.Length; i++)
                 {
-                    PlayerSummaryDto p = _currentSnapshot.players[i];
-                    handsTotal += p.handCount;
-                    if (i > 0)
-                    {
-                        playerList.Append("  •  ");
-                    }
-
-                    playerList.Append(p.username);
-                    if (p.isHost)
-                    {
-                        playerList.Append(" (H)");
-                    }
-
-                    if (!p.isConnected)
-                    {
-                        playerList.Append(" [Off]");
-                    }
+                    handsTotal += _currentSnapshot.players[i].handCount;
                 }
             }
 
-            float modalHeight = isHostView ? 470f : 380f;
-            RectTransform panel = CreateModalPanel($"Room {_currentSnapshot.roomId}", 560f, modalHeight);
+            RectTransform panel = CreateModalPanel("Room Info", 650f, 520f, null, AppTheme.Blue);
+            RectTransform body = CreateModalBody(panel);
 
-            string summary =
-                $"Deck: {_currentSnapshot.deckConfig.ToBadgeLabel()}\n" +
-                $"Cards: Deck {_currentSnapshot.deckCount}  •  Table {playCount}  •  Discard {discardCount}  •  Hands {handsTotal}\n" +
-                $"Players ({playerCount}/8): {playerList}";
-
-            Text infoText = UiFactory.CreateText("RoomInfoBody", panel, summary, 22, AppTheme.InkDark, TextAnchor.UpperLeft, FontStyle.Bold);
-            SetAnchors(infoText.rectTransform, 0.07f, isHostView ? 0.36f : 0.24f, 0.93f, 0.69f);
-            infoText.lineSpacing = 1.25f;
+            // Row 1: Prominent Gold Room Code badge + inline Host "New Code" button.
+            Image codePill = UiFactory.CreateElevatedCard("InfoCodePill", body, AppTheme.Gold, AppTheme.GoldDark, 6f);
+            RectTransform codeOuter = (RectTransform)codePill.transform.parent;
+            SetAnchors(codeOuter, isHostView ? 0f : 0.22f, 0.77f, isHostView ? 0.48f : 0.78f, 0.99f);
+            Text codeTxt = UiFactory.CreateText("CodeValue", codePill.transform, _currentSnapshot.roomId, 38, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(codeTxt.rectTransform);
 
             if (isHostView)
             {
-                Button regenBtn = UiFactory.CreateButton("InfoRegenCode", panel, "New Room Code", AppTheme.Blue, Color.white, 24);
-                SetAnchors((RectTransform)regenBtn.transform, 0.08f, 0.19f, 0.92f, 0.33f);
+                Button regenBtn = UiFactory.CreateButton("InfoRegenCode", body, "New Code", AppTheme.Blue, Color.white, 26);
+                SetAnchors((RectTransform)regenBtn.transform, 0.52f, 0.77f, 1f, 0.99f);
                 regenBtn.onClick.AddListener(() =>
                 {
                     CloseModal();
@@ -2641,9 +2621,90 @@ namespace Playcards4all.UI
                 });
             }
 
-            Button closeBtn = UiFactory.CreateButton("CloseInfoBtn", panel, "Close", AppTheme.Grey, AppTheme.InkDark, 24);
-            SetAnchors((RectTransform)closeBtn.transform, 0.26f, 0.04f, 0.74f, isHostView ? 0.15f : 0.18f);
-            closeBtn.onClick.AddListener(CloseModal);
+            // Row 2: Deck rules pill.
+            Image deckBorder = UiFactory.CreatePanel("DeckConfigBorder", body, AppTheme.InsetBorder, true);
+            SetAnchors(deckBorder.rectTransform, 0f, 0.59f, 1f, 0.73f);
+            Image deckBg = UiFactory.CreatePanel("DeckConfigBg", deckBorder.transform, AppTheme.InsetLight, true);
+            UiFactory.Stretch(deckBg.rectTransform, 2f, 2f, 2f, 2f);
+            Text deckRuleTxt = UiFactory.CreateText(
+                "DeckRuleText",
+                deckBg.transform,
+                $"Deck:  {_currentSnapshot.deckConfig.ToBadgeLabel()}",
+                23,
+                AppTheme.InkDark,
+                TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+            UiFactory.Stretch(deckRuleTxt.rectTransform, 10f, 0f, 10f, 0f);
+
+            // Row 3: Four scannable card-count stat chips.
+            CreateInfoStatChip(body, "Deck", _currentSnapshot.deckCount, AppTheme.Blue, 0.00f, 0.235f);
+            CreateInfoStatChip(body, "Table", playCount, AppTheme.Green, 0.255f, 0.490f);
+            CreateInfoStatChip(body, "Discard", discardCount, AppTheme.Coral, 0.510f, 0.745f);
+            CreateInfoStatChip(body, "Hands", handsTotal, AppTheme.GoldDark, 0.765f, 1.00f);
+
+            // Row 4: Player chips with online/offline status dot and host star.
+            Text playersHeader = UiFactory.CreateText("PlayersHeader", body, $"Players ({playerCount}/8)", 21, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(playersHeader.rectTransform, 0.01f, 0.24f, 0.99f, 0.33f);
+
+            RectTransform playersArea = UiFactory.CreateRect("PlayersGrid", body);
+            SetAnchors(playersArea, 0f, 0.00f, 1f, 0.24f);
+
+            if (_currentSnapshot.players != null && playerCount > 0)
+            {
+                int cols = playerCount <= 4 ? Mathf.Max(2, playerCount) : 4;
+                int rows = playerCount <= 4 ? 1 : 2;
+                float gapX = 0.02f;
+                float gapY = 0.08f;
+                float cellW = (1f - (gapX * (cols - 1))) / cols;
+                float cellH = (1f - (gapY * (rows - 1))) / rows;
+
+                for (int i = 0; i < playerCount; i++)
+                {
+                    PlayerSummaryDto p = _currentSnapshot.players[i];
+                    int r = i / cols;
+                    int c = i % cols;
+
+                    float xMin = c * (cellW + gapX);
+                    float xMax = xMin + cellW;
+                    float yMax = 1f - (r * (cellH + gapY));
+                    float yMin = yMax - cellH;
+
+                    Image chipBorder = UiFactory.CreatePanel($"PlayerChip_{i}", playersArea, AppTheme.InsetBorder, true);
+                    SetAnchors(chipBorder.rectTransform, xMin, yMin, xMax, yMax);
+                    Image chipBg = UiFactory.CreatePanel("Bg", chipBorder.transform, AppTheme.InsetLight, true);
+                    UiFactory.Stretch(chipBg.rectTransform, 2f, 2f, 2f, 2f);
+
+                    RectTransform dotRt = UiFactory.CreateRect("Dot", chipBg.transform);
+                    dotRt.anchorMin = new Vector2(0f, 0.5f);
+                    dotRt.anchorMax = new Vector2(0f, 0.5f);
+                    dotRt.pivot = new Vector2(0f, 0.5f);
+                    dotRt.sizeDelta = new Vector2(14f, 14f);
+                    dotRt.anchoredPosition = new Vector2(10f, 0f);
+                    var dotImg = dotRt.gameObject.AddComponent<Image>();
+                    dotImg.sprite = ProceduralCardSprites.CircleDot;
+                    dotImg.color = p.isConnected ? AppTheme.Green : AppTheme.GreyDark;
+                    dotImg.raycastTarget = false;
+
+                    string label = p.isHost ? $"{p.username} ★" : p.username;
+                    Text pTxt = UiFactory.CreateText("Name", chipBg.transform, label, rows > 1 ? 18 : 21, p.isConnected ? AppTheme.InkDark : AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    UiFactory.Stretch(pTxt.rectTransform, 30f, 0f, 8f, 0f);
+                }
+            }
+        }
+
+        private static void CreateInfoStatChip(RectTransform parent, string label, int value, Color accentColor, float xMin, float xMax)
+        {
+            Image border = UiFactory.CreatePanel($"Stat_{label}", parent, accentColor, true);
+            SetAnchors(border.rectTransform, xMin, 0.35f, xMax, 0.55f);
+
+            Image inner = UiFactory.CreatePanel("Inner", border.transform, Color.white, true);
+            UiFactory.Stretch(inner.rectTransform, 3f, 3f, 3f, 3f);
+
+            Text numTxt = UiFactory.CreateText("Value", inner.transform, value.ToString(), 32, accentColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(numTxt.rectTransform, 0.04f, 0.36f, 0.96f, 0.96f);
+
+            Text lblTxt = UiFactory.CreateText("Label", inner.transform, label, 17, AppTheme.InkMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(lblTxt.rectTransform, 0.04f, 0.04f, 0.96f, 0.38f);
         }
 
         private void OpenGatherConfirmModal()
