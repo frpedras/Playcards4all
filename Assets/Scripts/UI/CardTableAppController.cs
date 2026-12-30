@@ -117,6 +117,8 @@ namespace Playcards4all.UI
         private CanvasGroup _hiddenSourceCanvasGroup;
         private bool _dragOptionMenuActive;
         private GameObject _activeModal;
+        private RectTransform _activeModalPanel;
+        private float _modalPopElapsed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureAppExists()
@@ -158,6 +160,7 @@ namespace Playcards4all.UI
             }
 
             AnimateHandCardPositions();
+            AnimateModalPopIn();
         }
 
         private void OnDestroy()
@@ -2709,11 +2712,21 @@ namespace Playcards4all.UI
             });
         }
 
-        private RectTransform CreateModalPanel(string title, float width, float height, Action onClose = null)
+        private RectTransform CreateModalPanel(
+            string title,
+            float width,
+            float height,
+            Action onClose = null,
+            Color? headerColor = null)
         {
             CloseModal();
 
-            Image dim = UiFactory.CreatePanel("ModalBackdrop", _overlayLayerRect, new Color(0.04f, 0.14f, 0.26f, 0.58f), false);
+            Color resolvedHeader = headerColor ?? AppTheme.Blue;
+            Color lipColor = Color.Lerp(resolvedHeader, Color.black, 0.28f);
+            float resolvedWidth = Mathf.Max(width, 540f);
+            float resolvedHeight = Mathf.Max(height, 260f);
+
+            Image dim = UiFactory.CreatePanel("ModalBackdrop", _overlayLayerRect, new Color(0.03f, 0.12f, 0.24f, 0.62f), false);
             UiFactory.Stretch(dim.rectTransform);
             var backdropBtn = dim.gameObject.AddComponent<Button>();
             backdropBtn.onClick.AddListener(() =>
@@ -2722,20 +2735,77 @@ namespace Playcards4all.UI
                 onClose?.Invoke();
             });
 
-            Image panel = UiFactory.CreateElevatedCard("ModalPanel", dim.transform, AppTheme.DarkModalSurface, AppTheme.BlueDark, 12f);
+            Image panel = UiFactory.CreateElevatedCard("ModalPanel", dim.transform, AppTheme.DarkModalSurface, lipColor, 12f);
             RectTransform outer = (RectTransform)panel.transform.parent;
             outer.anchorMin = new Vector2(0.5f, 0.5f);
             outer.anchorMax = new Vector2(0.5f, 0.5f);
-            outer.sizeDelta = new Vector2(width, height);
+            outer.sizeDelta = new Vector2(resolvedWidth, resolvedHeight);
+            outer.localScale = new Vector3(0.86f, 0.86f, 1f);
+            var panelShadow = outer.gameObject.AddComponent<Shadow>();
+            panelShadow.effectColor = new Color(0.02f, 0.08f, 0.18f, 0.45f);
+            panelShadow.effectDistance = new Vector2(0f, -10f);
 
-            Image headerBand = UiFactory.CreatePanel("ModalHeader", panel.transform, AppTheme.Blue, true);
-            SetAnchors(headerBand.rectTransform, 0.03f, 0.72f, 0.97f, 0.95f);
+            // Fixed-height header band (78px) so tall and short modals have identical visual proportions.
+            Image headerBand = UiFactory.CreatePanel("ModalHeader", panel.transform, resolvedHeader, true);
+            headerBand.rectTransform.anchorMin = new Vector2(0f, 1f);
+            headerBand.rectTransform.anchorMax = new Vector2(1f, 1f);
+            headerBand.rectTransform.pivot = new Vector2(0.5f, 1f);
+            headerBand.rectTransform.anchoredPosition = new Vector2(0f, -14f);
+            headerBand.rectTransform.sizeDelta = new Vector2(-28f, 78f);
 
-            Text titleText = UiFactory.CreateText("Title", headerBand.transform, title, 26, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UiFactory.Stretch(titleText.rectTransform, 12f, 0f, 12f, 0f);
+            Text titleText = UiFactory.CreateText("Title", headerBand.transform, title, 28, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(titleText.rectTransform, 64f, 0f, 64f, 0f);
+
+            // Explicit top-right close button inside the header band.
+            Image closeBg = UiFactory.CreatePanel("CloseBtn", headerBand.transform, new Color(1f, 1f, 1f, 0.24f), true);
+            closeBg.rectTransform.anchorMin = new Vector2(1f, 0.5f);
+            closeBg.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            closeBg.rectTransform.pivot = new Vector2(1f, 0.5f);
+            closeBg.rectTransform.anchoredPosition = new Vector2(-12f, 0f);
+            closeBg.rectTransform.sizeDelta = new Vector2(54f, 54f);
+            var closeBtn = closeBg.gameObject.AddComponent<Button>();
+            closeBtn.targetGraphic = closeBg;
+            closeBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                onClose?.Invoke();
+            });
+            Text closeX = UiFactory.CreateText("X", closeBg.transform, "×", 36, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(closeX.rectTransform, 0f, 2f, 0f, 0f);
 
             _activeModal = dim.gameObject;
+            _activeModalPanel = outer;
+            _modalPopElapsed = 0f;
             return panel.rectTransform;
+        }
+
+        private static RectTransform CreateModalBody(RectTransform panel)
+        {
+            RectTransform body = UiFactory.CreateRect("ModalBody", panel);
+            UiFactory.Stretch(body, 26f, 22f, 26f, 104f);
+            return body;
+        }
+
+        private void AnimateModalPopIn()
+        {
+            if (_activeModalPanel == null)
+            {
+                return;
+            }
+
+            const float duration = 0.16f;
+            if (_modalPopElapsed >= duration)
+            {
+                return;
+            }
+
+            _modalPopElapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(_modalPopElapsed / duration);
+            // Smooth OutBack pop-in from 0.86 -> 1.00.
+            float inv = t - 1f;
+            float overshoot = 1f + (2.1f * inv * inv * inv) + (1.1f * inv * inv);
+            float s = Mathf.LerpUnclamped(0.86f, 1f, overshoot);
+            _activeModalPanel.localScale = new Vector3(s, s, 1f);
         }
 
         private void CloseModal()
@@ -2744,6 +2814,7 @@ namespace Playcards4all.UI
             {
                 Destroy(_activeModal);
                 _activeModal = null;
+                _activeModalPanel = null;
             }
         }
 
