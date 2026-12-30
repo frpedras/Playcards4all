@@ -80,12 +80,16 @@ namespace Playcards4all.UI
 
         private Text _roomBadgeText;
         private Image _deckPileImage;
+        private GameObject _deckStackLayer1;
+        private GameObject _deckStackLayer2;
         private Text _deckCountText;
         private Text _discardCountText;
+        private GameObject _discardEmptyHint;
         private Text _discardViewerBanner;
         private Text _viewIndicatorText;
         private Text _toastText;
         private Text _actionLogText;
+        private Image _holdRingImage;
         private Button _infoBtn;
         private Button _leaveBtn;
         private Button _addGuestBtn;
@@ -96,7 +100,7 @@ namespace Playcards4all.UI
         private ulong _lastLoggedStateVersion;
         private readonly List<string> _actionLog = new List<string>();
         private const int MaxStoredLogLines = 30;
-        private const int VisibleLogLines = 5;
+        private const int VisibleLogLines = 4;
 
         private readonly List<OpponentSeatView> _opponentViews = new List<OpponentSeatView>();
         private readonly List<RectTransform> _spawnedPlayCards = new List<RectTransform>();
@@ -520,41 +524,64 @@ namespace Playcards4all.UI
             _dragLayerRect = UiFactory.CreateRect("DragLayer", _tableRoot.transform);
             UiFactory.Stretch(_dragLayerRect);
 
+            // Tactile radial ring shown while long-pressing Deck/Discard or holding a dragged card over a drop option.
+            RectTransform holdRingRt = UiFactory.CreateRect("HoldProgressRing", _dragLayerRect);
+            holdRingRt.sizeDelta = new Vector2(116f, 116f);
+            _holdRingImage = holdRingRt.gameObject.AddComponent<Image>();
+            _holdRingImage.sprite = ProceduralCardSprites.HoldRing;
+            _holdRingImage.type = Image.Type.Filled;
+            _holdRingImage.fillMethod = Image.FillMethod.Radial360;
+            _holdRingImage.fillOrigin = (int)Image.Origin360.Top;
+            _holdRingImage.fillClockwise = true;
+            _holdRingImage.color = AppTheme.Gold;
+            _holdRingImage.raycastTarget = false;
+            var ringShadow = holdRingRt.gameObject.AddComponent<Shadow>();
+            ringShadow.effectColor = new Color(0.03f, 0.14f, 0.28f, 0.55f);
+            ringShadow.effectDistance = new Vector2(0f, -3f);
+            _holdRingImage.gameObject.SetActive(false);
+
             _overlayLayerRect = UiFactory.CreateRect("OverlayLayer", _tableRoot.transform);
             UiFactory.Stretch(_overlayLayerRect);
         }
 
         private void BuildActionLogPanel(RectTransform parent)
         {
-            Image logBorder = UiFactory.CreatePanel("ActionLogBorder", parent, new Color(1f, 1f, 1f, 0.65f), true);
-            SetAnchors(logBorder.rectTransform, 0.190f, 0.06f, 0.810f, 0.94f);
+            Image logBorder = UiFactory.CreatePanel("ActionLogBorder", parent, new Color(1f, 1f, 1f, 0.72f), true);
+            SetAnchors(logBorder.rectTransform, 0.195f, 0.06f, 0.805f, 0.94f);
             logBorder.raycastTarget = false;
             var logShadow = logBorder.gameObject.AddComponent<Shadow>();
-            logShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.28f);
+            logShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.30f);
             logShadow.effectDistance = new Vector2(0f, -4f);
 
-            Image logBg = UiFactory.CreatePanel("ActionLogPanel", logBorder.transform, new Color(0.95f, 0.985f, 1f, 0.88f), true);
+            Image logBg = UiFactory.CreatePanel("ActionLogPanel", logBorder.transform, new Color(0.95f, 0.985f, 1f, 0.90f), true);
             UiFactory.Stretch(logBg.rectTransform, 3f, 3f, 3f, 3f);
             logBg.raycastTarget = false;
 
-            _actionLogText = UiFactory.CreateText("ActionLogText", logBg.transform, string.Empty, 22, AppTheme.InkDark, TextAnchor.LowerLeft, FontStyle.Bold);
-            SetAnchors(_actionLogText.rectTransform, 0.05f, 0.06f, 0.95f, 0.94f);
+            _actionLogText = UiFactory.CreateText("ActionLogText", logBg.transform, string.Empty, 24, AppTheme.InkDark, TextAnchor.LowerLeft, FontStyle.Bold);
+            SetAnchors(_actionLogText.rectTransform, 0.045f, 0.07f, 0.955f, 0.93f);
             _actionLogText.supportRichText = true;
-            _actionLogText.lineSpacing = 1.06f;
+            _actionLogText.lineSpacing = 1.12f;
             _actionLogText.verticalOverflow = VerticalWrapMode.Truncate;
             _actionLogText.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
 
         private void BuildDeckWidget(RectTransform parent)
         {
+            // Subtle offset stack cards behind DeckPile so the deck reads as a physical stack.
+            _deckStackLayer2 = CreateDeckStackEdge("DeckStackEdge2", parent, new Vector2(8f, -8f), new Color(0.68f, 0.76f, 0.86f, 1f));
+            _deckStackLayer1 = CreateDeckStackEdge("DeckStackEdge1", parent, new Vector2(4f, -4f), new Color(0.84f, 0.89f, 0.95f, 1f));
+
             RectTransform deckRt = UiFactory.CreateRect("DeckPile", parent);
             _deckRect = deckRt;
-            deckRt.anchorMin = new Vector2(0.098f, 0.50f);
-            deckRt.anchorMax = new Vector2(0.098f, 0.50f);
+            deckRt.anchorMin = new Vector2(0.092f, 0.52f);
+            deckRt.anchorMax = new Vector2(0.092f, 0.52f);
             deckRt.sizeDelta = PileSize;
 
             _deckPileImage = deckRt.gameObject.AddComponent<Image>();
             _deckPileImage.sprite = ProceduralCardSprites.CardBack;
+            var deckShadow = deckRt.gameObject.AddComponent<Shadow>();
+            deckShadow.effectColor = new Color(0.03f, 0.18f, 0.38f, 0.36f);
+            deckShadow.effectDistance = new Vector2(0f, -5f);
 
             _deckCountText = UiFactory.CreateText("DeckCount", deckRt, "0", 46, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_deckCountText.rectTransform);
@@ -575,20 +602,48 @@ namespace Playcards4all.UI
             drag.DragMoved += UpdateDragGhost;
             drag.DragHeld += OnDragHeld;
             drag.DragEnded += OnDragEnded;
+            drag.HoldProgress += OnHoldProgress;
+        }
+
+        private static GameObject CreateDeckStackEdge(string name, RectTransform parent, Vector2 offset, Color tint)
+        {
+            RectTransform rt = UiFactory.CreateRect(name, parent);
+            rt.anchorMin = new Vector2(0.092f, 0.52f);
+            rt.anchorMax = new Vector2(0.092f, 0.52f);
+            rt.sizeDelta = PileSize;
+            rt.anchoredPosition = offset;
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = ProceduralCardSprites.CardBack;
+            img.color = tint;
+            img.raycastTarget = false;
+            return rt.gameObject;
         }
 
         private void BuildDiscardWidget(RectTransform parent)
         {
             RectTransform discardRt = UiFactory.CreateRect("DiscardPile", parent);
             _discardRect = discardRt;
-            discardRt.anchorMin = new Vector2(0.902f, 0.50f);
-            discardRt.anchorMax = new Vector2(0.902f, 0.50f);
+            discardRt.anchorMin = new Vector2(0.908f, 0.50f);
+            discardRt.anchorMax = new Vector2(0.908f, 0.50f);
             discardRt.sizeDelta = PileSize;
 
+            // Translucent discard dock with crisp rounded outline and faint X when empty.
             var placeholder = discardRt.gameObject.AddComponent<Image>();
             placeholder.sprite = ProceduralCardSprites.RoundedPanel;
             placeholder.type = Image.Type.Sliced;
-            placeholder.color = AppTheme.InsetLight;
+            placeholder.color = new Color(0.05f, 0.28f, 0.52f, 0.34f);
+
+            RectTransform outlineRt = UiFactory.CreateRect("DiscardSlotOutline", discardRt);
+            UiFactory.Stretch(outlineRt);
+            var outlineImg = outlineRt.gameObject.AddComponent<Image>();
+            outlineImg.sprite = ProceduralCardSprites.RoundedOutline;
+            outlineImg.type = Image.Type.Sliced;
+            outlineImg.color = new Color(1f, 1f, 1f, 0.65f);
+            outlineImg.raycastTarget = false;
+
+            Text emptyCross = UiFactory.CreateText("DiscardEmptyHint", discardRt, "×", 64, new Color(1f, 0.56f, 0.44f, 0.34f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(emptyCross.rectTransform);
+            _discardEmptyHint = emptyCross.gameObject;
 
             _discardCountText = UiFactory.CreateText("DiscardCount", discardRt, "0", 46, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_discardCountText.rectTransform);
@@ -612,6 +667,7 @@ namespace Playcards4all.UI
             drag.DragMoved += UpdateDragGhost;
             drag.DragHeld += OnDragHeld;
             drag.DragEnded += OnDragEnded;
+            drag.HoldProgress += OnHoldProgress;
         }
 
         private void RefreshLobbyDeckButtons()
@@ -995,6 +1051,16 @@ namespace Playcards4all.UI
                 _deckPileImage.color = snapshot.deckCount > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
             }
 
+            if (_deckStackLayer1 != null)
+            {
+                _deckStackLayer1.SetActive(snapshot.deckCount >= 2);
+            }
+
+            if (_deckStackLayer2 != null)
+            {
+                _deckStackLayer2.SetActive(snapshot.deckCount >= 10);
+            }
+
             _discardCountText.text = (snapshot.discardPile != null ? snapshot.discardPile.Length : 0).ToString();
             _viewIndicatorText.text = isHostView ? $"View: {myName} (Host)" : $"View: {myName} (Guest)";
 
@@ -1056,8 +1122,11 @@ namespace Playcards4all.UI
                     sb.Append('\n');
                 }
 
-                bool isNewest = i == _actionLog.Count - 1;
-                string baseColor = isNewest ? "#0F2744" : "#5B7490";
+                int ageFromNewest = (_actionLog.Count - 1) - i;
+                bool isNewest = ageFromNewest == 0;
+                string baseColor = ageFromNewest == 0
+                    ? "#0F2744"
+                    : (ageFromNewest == 1 ? "#3F5A78" : (ageFromNewest == 2 ? "#627C98" : "#8098B0"));
                 string styled = FormatActionLogSymbols(_actionLog[i], isNewest);
                 sb.Append($"<color={baseColor}>{styled}</color>");
             }
@@ -1388,7 +1457,13 @@ namespace Playcards4all.UI
                 Destroy(existing.gameObject);
             }
 
-            if (snapshot.discardPile == null || snapshot.discardPile.Length == 0)
+            bool hasDiscard = snapshot.discardPile != null && snapshot.discardPile.Length > 0;
+            if (_discardEmptyHint != null)
+            {
+                _discardEmptyHint.SetActive(!hasDiscard);
+            }
+
+            if (!hasDiscard)
             {
                 return;
             }
@@ -1643,6 +1718,7 @@ namespace Playcards4all.UI
                 drag.DragMoved += UpdateDragGhost;
                 drag.DragHeld += OnDragHeld;
                 drag.DragEnded += OnDragEnded;
+                drag.HoldProgress += OnHoldProgress;
 
                 _spawnedPlayCards.Add(rt);
                 _playCardRectsById[id] = rt;
@@ -1703,6 +1779,7 @@ namespace Playcards4all.UI
                 drag.DragMoved += UpdateDragGhost;
                 drag.DragHeld += OnDragHeld;
                 drag.DragEnded += OnDragEnded;
+                drag.HoldProgress += OnHoldProgress;
 
                 _spawnedHandCards.Add(rt);
                 _handCardTargetPos.Add(slotPos);
@@ -1940,6 +2017,52 @@ namespace Playcards4all.UI
             _dragGhost.anchoredPosition = localPos;
         }
 
+        private void OnHoldProgress(PointerEventData data, float progress, bool isDragHold)
+        {
+            if (_holdRingImage == null)
+            {
+                return;
+            }
+
+            if (progress <= 0.001f || data == null || _dragOptionMenuActive)
+            {
+                _holdRingImage.gameObject.SetActive(false);
+                return;
+            }
+
+            if (isDragHold && !CanTriggerDragHoldAt(data.position))
+            {
+                _holdRingImage.gameObject.SetActive(false);
+                return;
+            }
+
+            _holdRingImage.gameObject.SetActive(true);
+            _holdRingImage.rectTransform.SetAsLastSibling();
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_dragLayerRect, data.position, _canvas.worldCamera, out Vector2 localPos);
+            _holdRingImage.rectTransform.anchoredPosition = localPos;
+            _holdRingImage.fillAmount = progress;
+            float scale = Mathf.Lerp(0.84f, 1.08f, progress);
+            _holdRingImage.rectTransform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        private bool CanTriggerDragHoldAt(Vector2 screenPos)
+        {
+            if (_dragSource == DragSource.None)
+            {
+                return false;
+            }
+
+            if (IsInside(_deckRect, screenPos) && (_dragSource == DragSource.Hand || _dragSource == DragSource.PlayArea))
+            {
+                return true;
+            }
+
+            return IsInside(_playAreaRect, screenPos)
+                && !IsInside(_deckRect, screenPos)
+                && !IsInside(_discardRect, screenPos)
+                && (_dragSource == DragSource.Hand || _dragSource == DragSource.Deck);
+        }
+
         private void OnDragHeld(PointerEventData data)
         {
             if (_dragOptionMenuActive || _dragSource == DragSource.None)
@@ -2106,6 +2229,11 @@ namespace Playcards4all.UI
             {
                 Destroy(_dragGhost.gameObject);
                 _dragGhost = null;
+            }
+
+            if (_holdRingImage != null)
+            {
+                _holdRingImage.gameObject.SetActive(false);
             }
         }
 

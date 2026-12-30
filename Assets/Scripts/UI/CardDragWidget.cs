@@ -20,11 +20,13 @@ namespace Playcards4all.UI
         public event Action<PointerEventData> DragMoved;
         public event Action<PointerEventData> DragHeld;
         public event Action<PointerEventData> DragEnded;
+        public event Action<PointerEventData, float, bool> HoldProgress;
 
         private bool _pointerDown;
         private bool _isDragging;
         private bool _holdFired;
         private bool _dragHoldFired;
+        private bool _reportedProgress;
         private float _pointerDownTime;
         private float _lastDragMoveTime;
         private Vector2 _lastDragPosition;
@@ -36,6 +38,7 @@ namespace Playcards4all.UI
             _isDragging = false;
             _holdFired = false;
             _dragHoldFired = false;
+            _reportedProgress = false;
             _pointerDownTime = Time.unscaledTime;
             _lastEventData = eventData;
         }
@@ -45,6 +48,7 @@ namespace Playcards4all.UI
             bool shouldClick = _pointerDown && !_isDragging && !_holdFired;
             _pointerDown = false;
             _lastEventData = eventData;
+            ClearProgress(eventData);
 
             if (shouldClick)
             {
@@ -59,6 +63,7 @@ namespace Playcards4all.UI
             _lastDragMoveTime = Time.unscaledTime;
             _lastDragPosition = eventData.position;
             _lastEventData = eventData;
+            ClearProgress(eventData);
             DragStarted?.Invoke(eventData);
         }
 
@@ -70,6 +75,7 @@ namespace Playcards4all.UI
                 _lastDragPosition = eventData.position;
                 _lastDragMoveTime = Time.unscaledTime;
                 _dragHoldFired = false;
+                ClearProgress(eventData);
             }
 
             DragMoved?.Invoke(eventData);
@@ -80,7 +86,17 @@ namespace Playcards4all.UI
             _pointerDown = false;
             _isDragging = false;
             _lastEventData = eventData;
+            ClearProgress(eventData);
             DragEnded?.Invoke(eventData);
+        }
+
+        private void ClearProgress(PointerEventData eventData)
+        {
+            if (_reportedProgress)
+            {
+                _reportedProgress = false;
+                HoldProgress?.Invoke(eventData, 0f, _isDragging);
+            }
         }
 
         private void Update()
@@ -90,15 +106,38 @@ namespace Playcards4all.UI
                 return;
             }
 
-            if (!_isDragging && !_holdFired && (Time.unscaledTime - _pointerDownTime) >= HoldThresholdSeconds)
+            const float showDelay = 0.12f;
+            float span = Mathf.Max(0.05f, HoldThresholdSeconds - showDelay);
+
+            if (!_isDragging && !_holdFired)
             {
-                _holdFired = true;
-                Held?.Invoke(_lastEventData);
+                float elapsed = Time.unscaledTime - _pointerDownTime;
+                if (elapsed >= HoldThresholdSeconds)
+                {
+                    _holdFired = true;
+                    ClearProgress(_lastEventData);
+                    Held?.Invoke(_lastEventData);
+                }
+                else if (elapsed > showDelay && Held != null)
+                {
+                    _reportedProgress = true;
+                    HoldProgress?.Invoke(_lastEventData, Mathf.Clamp01((elapsed - showDelay) / span), false);
+                }
             }
-            else if (_isDragging && !_dragHoldFired && (Time.unscaledTime - _lastDragMoveTime) >= HoldThresholdSeconds)
+            else if (_isDragging && !_dragHoldFired)
             {
-                _dragHoldFired = true;
-                DragHeld?.Invoke(_lastEventData);
+                float elapsed = Time.unscaledTime - _lastDragMoveTime;
+                if (elapsed >= HoldThresholdSeconds)
+                {
+                    _dragHoldFired = true;
+                    ClearProgress(_lastEventData);
+                    DragHeld?.Invoke(_lastEventData);
+                }
+                else if (elapsed > showDelay && DragHeld != null)
+                {
+                    _reportedProgress = true;
+                    HoldProgress?.Invoke(_lastEventData, Mathf.Clamp01((elapsed - showDelay) / span), true);
+                }
             }
         }
     }

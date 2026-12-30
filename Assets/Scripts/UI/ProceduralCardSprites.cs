@@ -16,6 +16,7 @@ namespace Playcards4all.UI
         private static Sprite _circleDot;
         private static Sprite _feltMat;
         private static Sprite _roundedOutline;
+        private static Sprite _holdRing;
         private static readonly Dictionary<Suit, Sprite> _suitSprites = new Dictionary<Suit, Sprite>();
 
         public static Sprite CardFace
@@ -145,6 +146,19 @@ namespace Playcards4all.UI
                 }
 
                 return _roundedOutline;
+            }
+        }
+
+        public static Sprite HoldRing
+        {
+            get
+            {
+                if (_holdRing == null)
+                {
+                    _holdRing = CreateRingSprite(96, 0.76f, 0.14f);
+                }
+
+                return _holdRing;
             }
         }
 
@@ -516,6 +530,33 @@ namespace Playcards4all.UI
             int borderSlice = Mathf.CeilToInt(radius + thickness + 2f);
             return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
                 new Vector4(borderSlice, borderSlice, borderSlice, borderSlice));
+        }
+
+        private static Sprite CreateRingSprite(int size, float radius, float halfStroke)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (((x + 0.5f) / size) * 2f) - 1f;
+                    float ny = (((y + 0.5f) / size) * 2f) - 1f;
+                    float r = Mathf.Sqrt((nx * nx) + (ny * ny));
+                    float d = Mathf.Abs(r - radius) - halfStroke;
+                    float alpha = Mathf.Clamp01(0.5f - (d / 0.05f));
+                    pixels[(y * size) + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private static Sprite CreateCircleSprite(int size)
