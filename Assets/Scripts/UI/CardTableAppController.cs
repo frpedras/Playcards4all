@@ -2764,12 +2764,20 @@ namespace Playcards4all.UI
         private void OpenOpponentSeatMenu(string targetPlayerId, string targetName, int handCount)
         {
             bool isHostView = _activeGuestView == null;
-            RectTransform panel = CreateModalPanel($"{targetName} ({handCount} cards)", 580f, isHostView ? 320f : 260f, null, AppTheme.Blue);
+            string cardWord = handCount == 1 ? "card" : "cards";
+            RectTransform panel = CreateModalPanel($"{targetName}  •  {handCount} {cardWord}", 600f, isHostView ? 320f : 260f, null, AppTheme.Blue);
             RectTransform body = CreateModalBody(panel);
 
-            Button requestBtn = UiFactory.CreateButton("RequestCard", body, "Request Random Card", AppTheme.Blue, Color.white, 26);
+            bool canRequest = handCount > 0;
+            Button requestBtn = UiFactory.CreateButton(
+                "RequestCard",
+                body,
+                canRequest ? "Request Random Card" : "No Cards in Hand",
+                canRequest ? AppTheme.Blue : AppTheme.Grey,
+                canRequest ? Color.white : AppTheme.InkMuted,
+                26);
             SetAnchors((RectTransform)requestBtn.transform, 0f, isHostView ? 0.54f : 0.14f, 1f, isHostView ? 0.98f : 0.86f);
-            requestBtn.interactable = handCount > 0;
+            requestBtn.interactable = canRequest;
             requestBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2778,46 +2786,70 @@ namespace Playcards4all.UI
                     action = RoomActionType.RequestRandomCard,
                     targetPlayerId = targetPlayerId
                 });
-                ShowToast($"Requested random card from {targetName} (switch view to answer).");
+                ShowToast($"Asked {targetName} for a card...");
             });
 
             if (isHostView)
             {
-                Button kickBtn = UiFactory.CreateButton("KickPlayer", body, "Remove Player (Drop Face-Down)", AppTheme.Red, Color.white, 24);
+                Button kickBtn = UiFactory.CreateButton("KickPlayer", body, "Remove Player", AppTheme.Red, Color.white, 26);
                 SetAnchors((RectTransform)kickBtn.transform, 0f, 0.02f, 1f, 0.46f);
                 kickBtn.onClick.AddListener(() =>
                 {
                     CloseModal();
-                    SendAction(new ActionRequestMessage
-                    {
-                        action = RoomActionType.KickPlayer,
-                        targetPlayerId = targetPlayerId
-                    });
+                    OpenKickConfirmModal(targetPlayerId, targetName);
                 });
             }
         }
 
-        private void OpenIncomingRequestModal(PendingRequestDto req)
+        private void OpenKickConfirmModal(string targetPlayerId, string targetName)
         {
-            RectTransform panel = CreateModalPanel($"{req.requesterUsername} wants 1 random card", 600f, 270f, null, AppTheme.Gold);
+            RectTransform panel = CreateModalPanel($"Remove {targetName}?", 600f, 300f, null, AppTheme.Red);
             RectTransform body = CreateModalBody(panel);
 
-            Button yesBtn = UiFactory.CreateButton("AcceptReq", body, "Yes", AppTheme.Green, Color.white, 28);
-            SetAnchors((RectTransform)yesBtn.transform, 0f, 0.14f, 0.47f, 0.86f);
-            yesBtn.onClick.AddListener(() =>
+            Text desc = UiFactory.CreateText(
+                "KickDesc",
+                body,
+                $"{targetName}'s hand cards will be placed face-down on the table.",
+                24,
+                AppTheme.InkDark,
+                TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+            SetAnchors(desc.rectTransform, 0.02f, 0.50f, 0.98f, 0.98f);
+
+            Button cancelBtn = UiFactory.CreateButton("CancelKick", body, "Cancel", AppTheme.Grey, AppTheme.InkDark, 26);
+            SetAnchors((RectTransform)cancelBtn.transform, 0f, 0.02f, 0.47f, 0.44f);
+            cancelBtn.onClick.AddListener(CloseModal);
+
+            Button confirmBtn = UiFactory.CreateButton("ConfirmKick", body, "Remove", AppTheme.Red, Color.white, 26);
+            SetAnchors((RectTransform)confirmBtn.transform, 0.53f, 0.02f, 1f, 0.44f);
+            confirmBtn.onClick.AddListener(() =>
             {
                 CloseModal();
-                _activeIncomingRequestId = null;
                 SendAction(new ActionRequestMessage
                 {
-                    action = RoomActionType.RespondRandomCardRequest,
-                    requestId = req.requestId,
-                    boolValue = true
+                    action = RoomActionType.KickPlayer,
+                    targetPlayerId = targetPlayerId
                 });
             });
+        }
 
-            Button noBtn = UiFactory.CreateButton("DeclineReq", body, "No", AppTheme.Coral, Color.white, 28);
-            SetAnchors((RectTransform)noBtn.transform, 0.53f, 0.14f, 1f, 0.86f);
+        private void OpenIncomingRequestModal(PendingRequestDto req)
+        {
+            RectTransform panel = CreateModalPanel("Card Request", 620f, 305f, null, AppTheme.GoldDark);
+            RectTransform body = CreateModalBody(panel);
+
+            Text desc = UiFactory.CreateText(
+                "RequestDesc",
+                body,
+                $"{req.requesterUsername} is asking for 1 random card from your hand.",
+                25,
+                AppTheme.InkDark,
+                TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+            SetAnchors(desc.rectTransform, 0.02f, 0.50f, 0.98f, 0.98f);
+
+            Button noBtn = UiFactory.CreateButton("DeclineReq", body, "Decline", AppTheme.Grey, AppTheme.InkDark, 26);
+            SetAnchors((RectTransform)noBtn.transform, 0f, 0.02f, 0.47f, 0.44f);
             noBtn.onClick.AddListener(() =>
             {
                 CloseModal();
@@ -2827,6 +2859,20 @@ namespace Playcards4all.UI
                     action = RoomActionType.RespondRandomCardRequest,
                     requestId = req.requestId,
                     boolValue = false
+                });
+            });
+
+            Button yesBtn = UiFactory.CreateButton("AcceptReq", body, "Give Card", AppTheme.Green, Color.white, 26);
+            SetAnchors((RectTransform)yesBtn.transform, 0.53f, 0.02f, 1f, 0.44f);
+            yesBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                _activeIncomingRequestId = null;
+                SendAction(new ActionRequestMessage
+                {
+                    action = RoomActionType.RespondRandomCardRequest,
+                    requestId = req.requestId,
+                    boolValue = true
                 });
             });
         }
