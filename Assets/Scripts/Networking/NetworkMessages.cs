@@ -43,7 +43,9 @@ namespace Playcards4all.Networking
         LeaveRoom = 24,
         KickPlayer = 25,
         ChangeRoomId = 26,
-        EndRoom = 27
+        EndRoom = 27,
+        ClearPlayAreaToDiscard = 28,
+        ShuffleDiscardPile = 29
     }
 
     [Serializable]

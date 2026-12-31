@@ -365,6 +365,45 @@ namespace Playcards4all.Table
             return true;
         }
 
+        public int ClearPlayAreaToDiscard(string actorPlayerId)
+        {
+            if (FindPlayerById(actorPlayerId) == null || _playArea.Count == 0)
+            {
+                return 0;
+            }
+
+            // Preserve table stacking order when sweeping cards into the discard pile.
+            _playArea.Sort((a, b) => a.ZIndex.CompareTo(b.ZIndex));
+            int movedCount = _playArea.Count;
+            for (int i = 0; i < movedCount; i++)
+            {
+                PlaceInDiscard(_playArea[i]);
+            }
+
+            _playArea.Clear();
+            IncrementVersion();
+            return movedCount;
+        }
+
+        public bool TryShuffleDiscardPile(string actorPlayerId)
+        {
+            if (FindPlayerById(actorPlayerId) == null || _discardPile.Count < 2)
+            {
+                return false;
+            }
+
+            for (int i = _discardPile.Count - 1; i > 0; i--)
+            {
+                int j = _random.Next(i + 1);
+                TableCard tmp = _discardPile[i];
+                _discardPile[i] = _discardPile[j];
+                _discardPile[j] = tmp;
+            }
+
+            IncrementVersion();
+            return true;
+        }
+
         public bool TryReturnPlayAreaCardToDeck(string actorPlayerId, string publicInstanceId, bool toBottom)
         {
             if (FindPlayerById(actorPlayerId) == null)

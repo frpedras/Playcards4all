@@ -521,36 +521,37 @@ namespace Playcards4all.UI
             Image joinCard = UiFactory.CreateElevatedCard("JoinCard", _lobbyContentRect, AppTheme.CardSurface, AppTheme.BlueDark, 12f);
             SetAnchors((RectTransform)joinCard.transform.parent, 0.055f, 0.138f, 0.945f, 0.294f);
 
-            Text joinHeader = UiFactory.CreateText("JoinHeader", joinCard.transform, "JOIN WITH CODE", 28, AppTheme.BlueDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(joinHeader.rectTransform, 0.05f, 0.68f, 0.40f, 0.94f);
+            Text joinHeader = UiFactory.CreateText("JoinHeader", joinCard.transform, "JOIN WITH CODE", 26, AppTheme.BlueDark, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(joinHeader.rectTransform, 0.05f, 0.68f, 0.42f, 0.94f);
 
             RectTransform joinSubRow = UiFactory.CreateRect("JoinSubRow", joinCard.transform);
             SetAnchors(joinSubRow, 0.38f, 0.68f, 0.95f, 0.94f);
             var joinSubLayout = joinSubRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             joinSubLayout.childAlignment = TextAnchor.MiddleRight;
             joinSubLayout.spacing = 6f;
-            joinSubLayout.childControlWidth = false;
+            joinSubLayout.childControlWidth = true;
             joinSubLayout.childControlHeight = false;
             joinSubLayout.childForceExpandWidth = false;
             joinSubLayout.childForceExpandHeight = false;
 
-            Text joinSubPrefix = UiFactory.CreateText("JoinSubPrefix", joinSubRow, "Wi-Fi - No Internet - 8", 23, AppTheme.InkMuted, TextAnchor.MiddleRight, FontStyle.Bold);
+            Text joinSubPrefix = UiFactory.CreateText("JoinSubPrefix", joinSubRow, "Wi-Fi - No Internet - 8", 21, AppTheme.InkMuted, TextAnchor.MiddleRight, FontStyle.Bold);
             joinSubPrefix.horizontalOverflow = HorizontalWrapMode.Overflow;
-            joinSubPrefix.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            joinSubPrefix.rectTransform.sizeDelta = new Vector2(0f, 32f);
+            joinSubPrefix.rectTransform.sizeDelta = new Vector2(0f, 30f);
 
             RectTransform playersIconRt = UiFactory.CreateRect("PlayersIcon", joinSubRow);
-            playersIconRt.sizeDelta = new Vector2(26f, 26f);
+            playersIconRt.sizeDelta = new Vector2(24f, 24f);
+            var iconLayout = playersIconRt.gameObject.AddComponent<LayoutElement>();
+            iconLayout.preferredWidth = 24f;
+            iconLayout.preferredHeight = 24f;
             var playersIconImg = playersIconRt.gameObject.AddComponent<Image>();
             playersIconImg.sprite = ProceduralCardSprites.PlayersIcon;
             playersIconImg.color = AppTheme.InkMuted;
             playersIconImg.preserveAspect = true;
             playersIconImg.raycastTarget = false;
 
-            Text joinSubSuffix = UiFactory.CreateText("JoinSubSuffix", joinSubRow, "max", 23, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text joinSubSuffix = UiFactory.CreateText("JoinSubSuffix", joinSubRow, "max", 21, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             joinSubSuffix.horizontalOverflow = HorizontalWrapMode.Overflow;
-            joinSubSuffix.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            joinSubSuffix.rectTransform.sizeDelta = new Vector2(0f, 32f);
+            joinSubSuffix.rectTransform.sizeDelta = new Vector2(0f, 30f);
 
             _joinCodeInput = UiFactory.CreateInputField("JoinCodeInput", joinCard.transform, "CODE", string.Empty, 6, 46);
             SetAnchors((RectTransform)_joinCodeInput.transform, 0.05f, 0.12f, 0.59f, 0.64f);
@@ -958,7 +959,7 @@ namespace Playcards4all.UI
 
             var drag = discardRt.gameObject.AddComponent<CardDragWidget>();
             drag.Clicked += eventData => SendAction(new ActionRequestMessage { action = RoomActionType.TakeTopDiscardToHand });
-            drag.Held += eventData => OpenDiscardBrowser();
+            drag.Held += eventData => OpenDiscardMenu();
             drag.DragStarted += data =>
             {
                 if (_currentSnapshot == null || _currentSnapshot.discardPile == null || _currentSnapshot.discardPile.Length == 0)
@@ -1240,7 +1241,7 @@ namespace Playcards4all.UI
             CreateGestureRow(body, "HOLD DECK", "Shuffle or Gather & Shuffle all", AppTheme.Blue, 0.70f, 0.84f);
             CreateGestureRow(body, "DRAG CARD", "Play face-up, deal, or reorder hand", AppTheme.Green, 0.55f, 0.69f);
             CreateGestureRow(body, "DRAG & HOLD", "Drop face-down or return to bottom", AppTheme.Green, 0.40f, 0.54f);
-            CreateGestureRow(body, "HOLD DISCARD", "Browse & take any discarded card", AppTheme.Coral, 0.25f, 0.39f);
+            CreateGestureRow(body, "HOLD DISCARD", "Browse, clear play area, or shuffle", AppTheme.Coral, 0.25f, 0.39f);
             CreateGestureRow(body, "TAP PLAYER", "Request 1 random card (Yes / No)", AppTheme.GoldDark, 0.10f, 0.24f);
 
             Text tip = UiFactory.CreateText(
@@ -1767,6 +1768,24 @@ namespace Playcards4all.UI
                 }
             }
 
+            // Sweep animation when clearing multiple play-area cards into Discard (shown for everyone).
+            if (isMyOwnAction && removedPlayCards.Count > 1 && discardDelta > 0)
+            {
+                int maxSweepFx = Mathf.Min(8, removedPlayCards.Count);
+                for (int i = 0; i < maxSweepFx; i++)
+                {
+                    PublicCardDto swept = removedPlayCards[i];
+                    Vector2 start = CanonicalToFxLocal(swept.canonicalPosition, prev);
+                    CardData face = swept.isFaceUp && swept.hasIdentity
+                        ? new CardData(-1, (Suit)swept.suit, (Rank)swept.rank)
+                        : null;
+                    _juice.SpawnFlyingCard(start, discardPos, PlayCardSize * 0.85f, face, face != null, 0.28f + (i * 0.025f), 42f);
+                }
+
+                _juice.PlayPunchShake(_discardRect, 0.14f, 8f, 0.28f);
+                return;
+            }
+
             // Skip flying card-back animations for your own actions; keep them for other players.
             if (isMyOwnAction)
             {
@@ -1843,13 +1862,28 @@ namespace Playcards4all.UI
                 }
             }
 
-            // 4. Cards moving to Discard.
+            // 4. Cards moving to Discard (single card or Clear Play Area sweep) & Discard shuffle feedback.
             if (discardDelta > 0)
             {
                 PublicCardDto topDisc = next.discardPile[next.discardPile.Length - 1];
                 CardData discFace = new CardData(-1, (Suit)topDisc.suit, (Rank)topDisc.rank);
 
-                if (removedPlayCards.Count > 0)
+                if (removedPlayCards.Count > 1)
+                {
+                    int maxSweepFx = Mathf.Min(8, removedPlayCards.Count);
+                    for (int i = 0; i < maxSweepFx; i++)
+                    {
+                        PublicCardDto swept = removedPlayCards[i];
+                        Vector2 start = CanonicalToFxLocal(swept.canonicalPosition, prev);
+                        CardData face = swept.isFaceUp && swept.hasIdentity
+                            ? new CardData(-1, (Suit)swept.suit, (Rank)swept.rank)
+                            : null;
+                        _juice.SpawnFlyingCard(start, discardPos, PlayCardSize * 0.85f, face, face != null, 0.28f + (i * 0.025f), 42f);
+                    }
+
+                    _juice.PlayPunchShake(_discardRect, 0.14f, 8f, 0.28f);
+                }
+                else if (removedPlayCards.Count == 1)
                 {
                     Vector2 start = CanonicalToFxLocal(removedPlayCards[0].canonicalPosition, prev);
                     _juice.SpawnFlyingCard(start, discardPos, PlayCardSize, discFace, true, 0.28f, 36f);
@@ -1858,6 +1892,15 @@ namespace Playcards4all.UI
                 {
                     Vector2 start = GetSeatPos(handLosers[0]);
                     _juice.SpawnFlyingCard(start, discardPos, PlayCardSize, null, false, 0.34f, 48f, true, discFace);
+                }
+            }
+            else if (discardDelta == 0 && prevDiscardCount >= 2 && nextDiscardCount >= 2)
+            {
+                PublicCardDto prevTop = prev.discardPile[prevDiscardCount - 1];
+                PublicCardDto nextTop = next.discardPile[nextDiscardCount - 1];
+                if (prevTop.publicInstanceId != nextTop.publicInstanceId)
+                {
+                    _juice.PlayPunchShake(_discardRect, 0.16f, 10f, 0.32f);
                 }
             }
 
@@ -3301,6 +3344,69 @@ namespace Playcards4all.UI
                     requestId = req.requestId,
                     boolValue = true
                 });
+            });
+        }
+
+        private void OpenDiscardMenu()
+        {
+            if (_currentSnapshot == null)
+            {
+                return;
+            }
+
+            int discardCount = _currentSnapshot.discardPile != null ? _currentSnapshot.discardPile.Length : 0;
+            int playCount = _currentSnapshot.playArea != null ? _currentSnapshot.playArea.Length : 0;
+
+            RectTransform panel = CreateModalPanel("Discard Options", 600f, 415f, null, AppTheme.Coral);
+            RectTransform body = CreateModalBody(panel);
+
+            bool canBrowse = discardCount > 0;
+            Button browseBtn = UiFactory.CreateButton(
+                "BrowseDiscardBtn",
+                body,
+                canBrowse ? $"Browse Discard ({discardCount})" : "Discard Pile Empty",
+                canBrowse ? AppTheme.Blue : AppTheme.Grey,
+                canBrowse ? Color.white : AppTheme.InkMuted,
+                29);
+            SetAnchors((RectTransform)browseBtn.transform, 0f, 0.69f, 1f, 0.99f);
+            browseBtn.interactable = canBrowse;
+            browseBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                OpenDiscardBrowser();
+            });
+
+            bool canClear = playCount > 0;
+            Button clearPlayBtn = UiFactory.CreateButton(
+                "ClearPlayToDiscardBtn",
+                body,
+                canClear ? $"Clear Play Area → Discard ({playCount})" : "Play Area Empty",
+                canClear ? AppTheme.Coral : AppTheme.Grey,
+                canClear ? Color.white : AppTheme.InkMuted,
+                28);
+            SetAnchors((RectTransform)clearPlayBtn.transform, 0f, 0.35f, 1f, 0.65f);
+            clearPlayBtn.interactable = canClear;
+            clearPlayBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                SendAction(new ActionRequestMessage { action = RoomActionType.ClearPlayAreaToDiscard });
+            });
+
+            bool canShuffle = discardCount >= 2;
+            Button shuffleDiscardBtn = UiFactory.CreateButton(
+                "ShuffleDiscardBtn",
+                body,
+                canShuffle ? "Shuffle Discard Pile" : "Shuffle Discard (Need 2+)",
+                canShuffle ? AppTheme.Green : AppTheme.Grey,
+                canShuffle ? Color.white : AppTheme.InkMuted,
+                29);
+            SetAnchors((RectTransform)shuffleDiscardBtn.transform, 0f, 0.01f, 1f, 0.31f);
+            shuffleDiscardBtn.interactable = canShuffle;
+            shuffleDiscardBtn.onClick.AddListener(() =>
+            {
+                CloseModal();
+                SendAction(new ActionRequestMessage { action = RoomActionType.ShuffleDiscardPile });
+                _juice?.PlayPunchShake(_discardRect, 0.16f, 10f, 0.32f);
             });
         }
 

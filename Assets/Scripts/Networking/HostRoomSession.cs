@@ -392,6 +392,23 @@ namespace Playcards4all.Networking
                     }
                     break;
 
+                case RoomActionType.ClearPlayAreaToDiscard:
+                    int clearedCount = Table.ClearPlayAreaToDiscard(actor.PlayerId);
+                    if (clearedCount > 0)
+                    {
+                        changed = true;
+                        notice = $"{actor.Username}: {clearedCount}□ → ×";
+                    }
+                    break;
+
+                case RoomActionType.ShuffleDiscardPile:
+                    changed = Table.TryShuffleDiscardPile(actor.PlayerId);
+                    if (changed)
+                    {
+                        notice = $"{actor.Username}: ↔×";
+                    }
+                    break;
+
                 case RoomActionType.ReturnHandToDeck:
                     changed = Table.TryReturnHandCardToDeck(actor.PlayerId, req.publicInstanceId, req.boolValue);
                     if (changed)
