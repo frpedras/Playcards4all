@@ -34,6 +34,10 @@ namespace Playcards4all.UI
         }
 
         private const string PrefKeyUsername = "Playcards4all.Username";
+        private const string PrefKeyDeckInc8 = "Playcards4all.Deck.Inc8";
+        private const string PrefKeyDeckInc9 = "Playcards4all.Deck.Inc9";
+        private const string PrefKeyDeckInc10 = "Playcards4all.Deck.Inc10";
+        private const string PrefKeyDeckJokers = "Playcards4all.Deck.Jokers";
 
         private static readonly Vector2 PlayCardSize = new Vector2(118f, 164f);
         private static readonly Vector2 HandCardSize = new Vector2(148f, 206f);
@@ -63,6 +67,9 @@ namespace Playcards4all.UI
         private InputField _joinCodeInput;
         private Text _lobbyDeckSummaryText;
         private Text _lobbyErrorText;
+        private Button _preset40Btn;
+        private Button _preset52Btn;
+        private Button _preset54Btn;
         private Button _toggle8Btn;
         private Button _toggle9Btn;
         private Button _toggle10Btn;
@@ -137,6 +144,7 @@ namespace Playcards4all.UI
 
         private void Awake()
         {
+            _lobbyDeckConfig = LoadSavedDeckConfig();
             EnsureEventSystem();
             BuildShellUi();
             BuildLobbyUi();
@@ -290,48 +298,70 @@ namespace Playcards4all.UI
                 }
             });
 
-            // --- MODE 1: CREATE ROOM (Clean single-screen card without duplicate header text) ---
+            // --- MODE 1: CREATE ROOM (Clean single-screen card with 1-tap presets + custom toggles) ---
             Image createCard = UiFactory.CreateElevatedCard("CreateCard", _lobbyContentRect, AppTheme.CardSurface, AppTheme.GreenDark, 12f);
-            SetAnchors((RectTransform)createCard.transform.parent, 0.055f, 0.388f, 0.945f, 0.700f);
+            SetAnchors((RectTransform)createCard.transform.parent, 0.055f, 0.388f, 0.945f, 0.706f);
 
-            Text createHeader = UiFactory.CreateText("CreateHeader", createCard.transform, "DECK SETUP", 28, AppTheme.GreenDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(createHeader.rectTransform, 0.05f, 0.80f, 0.48f, 0.95f);
+            Text createHeader = UiFactory.CreateText("CreateHeader", createCard.transform, "DECK", 28, AppTheme.GreenDark, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(createHeader.rectTransform, 0.05f, 0.82f, 0.34f, 0.96f);
 
             Image deckPill = UiFactory.CreatePanel("DeckSummaryPill", createCard.transform, AppTheme.Gold, true);
-            SetAnchors(deckPill.rectTransform, 0.47f, 0.80f, 0.95f, 0.95f);
+            SetAnchors(deckPill.rectTransform, 0.36f, 0.82f, 0.95f, 0.96f);
             _lobbyDeckSummaryText = UiFactory.CreateText("DeckSummary", deckPill.transform, string.Empty, 23, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_lobbyDeckSummaryText.rectTransform, 6f, 0f, 6f, 0f);
 
-            Text deckLabel = UiFactory.CreateText("DeckLabel", createCard.transform, "Include:", 25, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(deckLabel.rectTransform, 0.05f, 0.63f, 0.95f, 0.76f);
+            // 1-tap deck presets: 40 (Sueca/Bisca), 52 (Classic), 54 (+2 Jokers).
+            _preset40Btn = UiFactory.CreateButton("Preset40", createCard.transform, "40 Cards", AppTheme.Grey, AppTheme.InkDark, 24);
+            SetAnchors((RectTransform)_preset40Btn.transform, 0.05f, 0.62f, 0.335f, 0.78f);
+            _preset40Btn.onClick.AddListener(() =>
+            {
+                _lobbyDeckConfig = DeckConfig.Default;
+                RefreshLobbyDeckButtons();
+            });
 
-            // Compact row: [8] [9] [10] [Jokers: 0] — grey when off, light green/gold when on.
-            _toggle8Btn = UiFactory.CreateButton("Toggle8", createCard.transform, "8", AppTheme.Grey, AppTheme.InkDark, 40);
-            SetAnchors((RectTransform)_toggle8Btn.transform, 0.05f, 0.35f, 0.23f, 0.61f);
+            _preset52Btn = UiFactory.CreateButton("Preset52", createCard.transform, "52 Classic", AppTheme.Grey, AppTheme.InkDark, 24);
+            SetAnchors((RectTransform)_preset52Btn.transform, 0.358f, 0.62f, 0.642f, 0.78f);
+            _preset52Btn.onClick.AddListener(() =>
+            {
+                _lobbyDeckConfig = new DeckConfig { include8 = true, include9 = true, include10 = true, jokerCount = 0 };
+                RefreshLobbyDeckButtons();
+            });
+
+            _preset54Btn = UiFactory.CreateButton("Preset54", createCard.transform, "54 + Jokers", AppTheme.Grey, AppTheme.InkDark, 23);
+            SetAnchors((RectTransform)_preset54Btn.transform, 0.665f, 0.62f, 0.95f, 0.78f);
+            _preset54Btn.onClick.AddListener(() =>
+            {
+                _lobbyDeckConfig = new DeckConfig { include8 = true, include9 = true, include10 = true, jokerCount = 2 };
+                RefreshLobbyDeckButtons();
+            });
+
+            // Custom fine-grained toggles: [8] [9] [10] [Jokers: 0].
+            _toggle8Btn = UiFactory.CreateButton("Toggle8", createCard.transform, "8", AppTheme.Grey, AppTheme.InkDark, 38);
+            SetAnchors((RectTransform)_toggle8Btn.transform, 0.05f, 0.35f, 0.23f, 0.57f);
             _toggle8Btn.onClick.AddListener(() =>
             {
                 _lobbyDeckConfig.include8 = !_lobbyDeckConfig.include8;
                 RefreshLobbyDeckButtons();
             });
 
-            _toggle9Btn = UiFactory.CreateButton("Toggle9", createCard.transform, "9", AppTheme.Grey, AppTheme.InkDark, 40);
-            SetAnchors((RectTransform)_toggle9Btn.transform, 0.255f, 0.35f, 0.435f, 0.61f);
+            _toggle9Btn = UiFactory.CreateButton("Toggle9", createCard.transform, "9", AppTheme.Grey, AppTheme.InkDark, 38);
+            SetAnchors((RectTransform)_toggle9Btn.transform, 0.255f, 0.35f, 0.435f, 0.57f);
             _toggle9Btn.onClick.AddListener(() =>
             {
                 _lobbyDeckConfig.include9 = !_lobbyDeckConfig.include9;
                 RefreshLobbyDeckButtons();
             });
 
-            _toggle10Btn = UiFactory.CreateButton("Toggle10", createCard.transform, "10", AppTheme.Grey, AppTheme.InkDark, 40);
-            SetAnchors((RectTransform)_toggle10Btn.transform, 0.46f, 0.35f, 0.64f, 0.61f);
+            _toggle10Btn = UiFactory.CreateButton("Toggle10", createCard.transform, "10", AppTheme.Grey, AppTheme.InkDark, 38);
+            SetAnchors((RectTransform)_toggle10Btn.transform, 0.46f, 0.35f, 0.64f, 0.57f);
             _toggle10Btn.onClick.AddListener(() =>
             {
                 _lobbyDeckConfig.include10 = !_lobbyDeckConfig.include10;
                 RefreshLobbyDeckButtons();
             });
 
-            _jokersBtn = UiFactory.CreateButton("ToggleJokers", createCard.transform, "Jokers: 0", AppTheme.Grey, AppTheme.InkDark, 26);
-            SetAnchors((RectTransform)_jokersBtn.transform, 0.68f, 0.35f, 0.95f, 0.61f);
+            _jokersBtn = UiFactory.CreateButton("ToggleJokers", createCard.transform, "Jokers: 0", AppTheme.Grey, AppTheme.InkDark, 25);
+            SetAnchors((RectTransform)_jokersBtn.transform, 0.68f, 0.35f, 0.95f, 0.57f);
             _jokersBtn.onClick.AddListener(() =>
             {
                 _lobbyDeckConfig.jokerCount = (_lobbyDeckConfig.jokerCount + 1) % 3;
@@ -746,6 +776,26 @@ namespace Playcards4all.UI
             drag.HoldProgress += OnHoldProgress;
         }
 
+        private static DeckConfig LoadSavedDeckConfig()
+        {
+            return new DeckConfig
+            {
+                include8 = PlayerPrefs.GetInt(PrefKeyDeckInc8, 0) == 1,
+                include9 = PlayerPrefs.GetInt(PrefKeyDeckInc9, 0) == 1,
+                include10 = PlayerPrefs.GetInt(PrefKeyDeckInc10, 0) == 1,
+                jokerCount = Mathf.Clamp(PlayerPrefs.GetInt(PrefKeyDeckJokers, 0), 0, 2)
+            };
+        }
+
+        private void SaveDeckConfig()
+        {
+            PlayerPrefs.SetInt(PrefKeyDeckInc8, _lobbyDeckConfig.include8 ? 1 : 0);
+            PlayerPrefs.SetInt(PrefKeyDeckInc9, _lobbyDeckConfig.include9 ? 1 : 0);
+            PlayerPrefs.SetInt(PrefKeyDeckInc10, _lobbyDeckConfig.include10 ? 1 : 0);
+            PlayerPrefs.SetInt(PrefKeyDeckJokers, _lobbyDeckConfig.ClampedJokerCount);
+            PlayerPrefs.Save();
+        }
+
         private void RefreshLobbyDeckButtons()
         {
             SetToggleButtonVisual(_toggle8Btn, "8", _lobbyDeckConfig.include8);
@@ -759,7 +809,24 @@ namespace Playcards4all.UI
                 AppTheme.InkDark,
                 $"Jokers: {jokers}");
 
+            bool is40 = !_lobbyDeckConfig.include8 && !_lobbyDeckConfig.include9 && !_lobbyDeckConfig.include10 && jokers == 0;
+            bool is52 = _lobbyDeckConfig.include8 && _lobbyDeckConfig.include9 && _lobbyDeckConfig.include10 && jokers == 0;
+            bool is54 = _lobbyDeckConfig.include8 && _lobbyDeckConfig.include9 && _lobbyDeckConfig.include10 && jokers == 2;
+
+            SetPresetButtonVisual(_preset40Btn, is40);
+            SetPresetButtonVisual(_preset52Btn, is52);
+            SetPresetButtonVisual(_preset54Btn, is54);
+
             _lobbyDeckSummaryText.text = _lobbyDeckConfig.ToBadgeLabel();
+            SaveDeckConfig();
+        }
+
+        private static void SetPresetButtonVisual(Button button, bool active)
+        {
+            UiFactory.SetButtonPalette(
+                button,
+                active ? AppTheme.Blue : AppTheme.InsetLight,
+                active ? Color.white : AppTheme.InkMuted);
         }
 
         private static void SetToggleButtonVisual(Button button, string name, bool enabled)
