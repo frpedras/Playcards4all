@@ -74,6 +74,10 @@ namespace Playcards4all.UI
         private Button _toggle9Btn;
         private Button _toggle10Btn;
         private Button _jokersBtn;
+        private Button _joinRoomBtn;
+        private bool _isJoiningRoom;
+        private string _joiningRoomCode;
+        private float _joinSearchTimer;
 
         // Table UI references.
         private RectTransform _opponentsRoot;
@@ -173,6 +177,7 @@ namespace Playcards4all.UI
             AnimateHandCardPositions();
             AnimateModalPopIn();
             AnimateLobbyKeyboardLift();
+            UpdateJoinSearchingFeedback();
         }
 
         private void OnDestroy()
@@ -414,9 +419,9 @@ namespace Playcards4all.UI
                 }
             });
 
-            Button joinBtn = UiFactory.CreateButton("JoinRoomBtn", joinCard.transform, "JOIN", AppTheme.Blue, Color.white, 36);
-            SetAnchors((RectTransform)joinBtn.transform, 0.63f, 0.12f, 0.95f, 0.64f);
-            joinBtn.onClick.AddListener(OnJoinRoomFromLobbyClicked);
+            _joinRoomBtn = UiFactory.CreateButton("JoinRoomBtn", joinCard.transform, "JOIN", AppTheme.Blue, Color.white, 36);
+            SetAnchors((RectTransform)_joinRoomBtn.transform, 0.63f, 0.12f, 0.95f, 0.64f);
+            _joinRoomBtn.onClick.AddListener(OnJoinRoomFromLobbyClicked);
 
             _lobbyErrorText = UiFactory.CreateText("LobbyError", _lobbyContentRect, string.Empty, 26, AppTheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(_lobbyErrorText.rectTransform, 0.06f, 0.088f, 0.94f, 0.160f);
@@ -905,6 +910,13 @@ namespace Playcards4all.UI
 
         private void OnJoinRoomFromLobbyClicked()
         {
+            if (_isJoiningRoom)
+            {
+                TeardownSessions();
+                _lobbyErrorText.text = "Join cancelled.";
+                return;
+            }
+
 #if UNITY_IOS && !UNITY_EDITOR
             string rawName = _usernameInput != null ? _usernameInput.text : string.Empty;
             if (!Players.PlayerState.IsValidUsername(rawName, out string error))
@@ -924,6 +936,7 @@ namespace Playcards4all.UI
 
             _lobbyErrorText.text = string.Empty;
             TeardownSessions();
+            SetJoiningState(true, roomCode);
 
             var transport = new IosNetworkTransport();
             transport.StatusChanged += status =>
@@ -3291,8 +3304,46 @@ namespace Playcards4all.UI
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
         }
 
+        private void SetJoiningState(bool searching, string roomCode = null)
+        {
+            _isJoiningRoom = searching;
+            _joiningRoomCode = searching ? (roomCode ?? string.Empty) : string.Empty;
+            _joinSearchTimer = 0f;
+
+            if (_joinRoomBtn != null)
+            {
+                UiFactory.SetButtonPalette(
+                    _joinRoomBtn,
+                    searching ? AppTheme.Coral : AppTheme.Blue,
+                    Color.white,
+                    searching ? "CANCEL" : "JOIN");
+            }
+
+            if (_joinCodeInput != null)
+            {
+                _joinCodeInput.interactable = !searching;
+            }
+        }
+
+        private void UpdateJoinSearchingFeedback()
+        {
+            if (!_isJoiningRoom || _lobbyRoot == null || !_lobbyRoot.activeSelf || _lobbyErrorText == null)
+            {
+                return;
+            }
+
+            _joinSearchTimer += Time.unscaledDeltaTime;
+            int dots = (Mathf.FloorToInt(_joinSearchTimer / 0.45f) % 3) + 1;
+            string current = _lobbyErrorText.text ?? string.Empty;
+            if (string.IsNullOrEmpty(current) || current.StartsWith("Searching for room "))
+            {
+                _lobbyErrorText.text = $"Searching for room {_joiningRoomCode}{new string('.', dots)}";
+            }
+        }
+
         private void ShowTable()
         {
+            SetJoiningState(false);
             CloseModal();
             _lobbyRoot.SetActive(false);
             _tableRoot.SetActive(true);
@@ -3321,6 +3372,7 @@ namespace Playcards4all.UI
             }
 
             _loopbackHub = null;
+            SetJoiningState(false);
             _currentSnapshot = null;
             _selectedHandCardId = null;
             _activeIncomingRequestId = null;
