@@ -17,6 +17,7 @@ namespace Playcards4all.UI
         private static Sprite _feltMat;
         private static Sprite _roundedOutline;
         private static Sprite _holdRing;
+        private static Sprite _playersIcon;
         private static readonly Dictionary<Suit, Sprite> _suitSprites = new Dictionary<Suit, Sprite>();
 
         public static Sprite CardFace
@@ -159,6 +160,19 @@ namespace Playcards4all.UI
                 }
 
                 return _holdRing;
+            }
+        }
+
+        public static Sprite PlayersIcon
+        {
+            get
+            {
+                if (_playersIcon == null)
+                {
+                    _playersIcon = CreatePlayersIconSprite(96);
+                }
+
+                return _playersIcon;
             }
         }
 
@@ -530,6 +544,48 @@ namespace Playcards4all.UI
             int borderSlice = Mathf.CeilToInt(radius + thickness + 2f);
             return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
                 new Vector4(borderSlice, borderSlice, borderSlice, borderSlice));
+        }
+
+        private static Sprite CreatePlayersIconSprite(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (((x + 0.5f) / size) * 2f) - 1f;
+                    float ny = (((y + 0.5f) / size) * 2f) - 1f;
+
+                    // Front player silhouette.
+                    float head1 = Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.18f, 0.36f)) - 0.27f;
+                    float body1 = Mathf.Max(
+                        SignedDistanceRoundedRect(nx + 0.18f, ny + 0.42f, 0.44f, 0.38f, 0.34f),
+                        -0.68f - ny);
+
+                    // Second player silhouette peeking behind on the right.
+                    float head2 = Vector2.Distance(new Vector2(nx, ny), new Vector2(0.42f, 0.30f)) - 0.21f;
+                    float body2 = Mathf.Max(
+                        SignedDistanceRoundedRect(nx - 0.42f, ny + 0.40f, 0.34f, 0.30f, 0.26f),
+                        -0.68f - ny);
+
+                    float p1 = Mathf.Min(head1, body1);
+                    float p2 = Mathf.Min(head2, body2);
+                    float d = Mathf.Min(p1, p2);
+
+                    float alpha = Mathf.Clamp01(0.5f - (d / 0.05f));
+                    pixels[(y * size) + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private static Sprite CreateRingSprite(int size, float radius, float halfStroke)
