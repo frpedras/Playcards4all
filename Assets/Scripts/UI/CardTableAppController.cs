@@ -33,6 +33,8 @@ namespace Playcards4all.UI
             public RectTransform FanRoot;
         }
 
+        private const string PrefKeyUsername = "Playcards4all.Username";
+
         private static readonly Vector2 PlayCardSize = new Vector2(118f, 164f);
         private static readonly Vector2 HandCardSize = new Vector2(148f, 206f);
         private static readonly Vector2 PileSize = new Vector2(104f, 144f);
@@ -254,15 +256,34 @@ namespace Playcards4all.UI
             subShadow.effectColor = new Color(0.04f, 0.32f, 0.62f, 0.55f);
             subShadow.effectDistance = new Vector2(0f, -3f);
 
-            // Username card (bright white elevated card).
-            Image userCard = UiFactory.CreateElevatedCard("UsernameCard", _lobbyRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 10f);
-            SetAnchors((RectTransform)userCard.transform.parent, 0.06f, 0.695f, 0.94f, 0.810f);
+            // Compact single-row profile pill with saved name (defaults to random "Player XXXX").
+            Image userCard = UiFactory.CreateElevatedCard("UsernameCard", _lobbyRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 8f);
+            SetAnchors((RectTransform)userCard.transform.parent, 0.055f, 0.722f, 0.945f, 0.802f);
 
-            Text userLabel = UiFactory.CreateText("UserLabel", userCard.transform, "Your Name", 32, AppTheme.InkDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(userLabel.rectTransform, 0.05f, 0.58f, 0.95f, 0.94f);
+            Text userLabel = UiFactory.CreateText("UserLabel", userCard.transform, "NAME", 24, AppTheme.InkMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(userLabel.rectTransform, 0.02f, 0.12f, 0.19f, 0.88f);
 
-            _usernameInput = UiFactory.CreateInputField("UsernameInput", userCard.transform, "Enter name...", "Host", 16, 40);
-            SetAnchors((RectTransform)_usernameInput.transform, 0.05f, 0.10f, 0.95f, 0.56f);
+            string initialName = LoadOrCreateDefaultUsername();
+            _usernameInput = UiFactory.CreateInputField("UsernameInput", userCard.transform, "Enter name...", initialName, 16, 36);
+            SetAnchors((RectTransform)_usernameInput.transform, 0.20f, 0.14f, 0.85f, 0.86f);
+            _usernameInput.onEndEdit.AddListener(SaveUsernameIfValid);
+
+            Button clearNameBtn = UiFactory.CreateButton("ClearNameBtn", userCard.transform, "×", AppTheme.Grey, AppTheme.InkDark, 34);
+            SetAnchors((RectTransform)clearNameBtn.transform, 0.87f, 0.14f, 0.975f, 0.86f);
+            clearNameBtn.onClick.AddListener(() =>
+            {
+                if (!string.IsNullOrEmpty(_usernameInput.text))
+                {
+                    _usernameInput.text = string.Empty;
+                    _usernameInput.ActivateInputField();
+                }
+                else
+                {
+                    string generated = GenerateRandomPlayerName();
+                    _usernameInput.text = generated;
+                    SaveUsernameIfValid(generated);
+                }
+            });
 
             // --- MODE 1: CREATE ROOM (Bright white card + vibrant green header & CTA) ---
             Image createCard = UiFactory.CreateElevatedCard("CreateCard", _lobbyRoot.transform, AppTheme.CardSurface, AppTheme.GreenDark, 12f);
@@ -737,6 +758,34 @@ namespace Playcards4all.UI
                 name);
         }
 
+        private static string GenerateRandomPlayerName()
+        {
+            return $"Player {UnityEngine.Random.Range(1000, 10000)}";
+        }
+
+        private static string LoadOrCreateDefaultUsername()
+        {
+            string saved = PlayerPrefs.GetString(PrefKeyUsername, string.Empty).Trim();
+            if (Players.PlayerState.IsValidUsername(saved, out _))
+            {
+                return saved;
+            }
+
+            string generated = GenerateRandomPlayerName();
+            PlayerPrefs.SetString(PrefKeyUsername, generated);
+            PlayerPrefs.Save();
+            return generated;
+        }
+
+        private static void SaveUsernameIfValid(string rawName)
+        {
+            if (Players.PlayerState.IsValidUsername(rawName, out _))
+            {
+                PlayerPrefs.SetString(PrefKeyUsername, rawName.Trim());
+                PlayerPrefs.Save();
+            }
+        }
+
         private void OnCreateRoomClicked()
         {
             string rawName = _usernameInput != null ? _usernameInput.text : string.Empty;
@@ -745,6 +794,8 @@ namespace Playcards4all.UI
                 _lobbyErrorText.text = error;
                 return;
             }
+
+            SaveUsernameIfValid(rawName);
 
             _lobbyErrorText.text = string.Empty;
             TeardownSessions();
@@ -781,6 +832,8 @@ namespace Playcards4all.UI
                 _lobbyErrorText.text = error;
                 return;
             }
+
+            SaveUsernameIfValid(rawName);
 
             string roomCode = (_joinCodeInput != null ? _joinCodeInput.text : string.Empty).Trim().ToUpperInvariant();
             if (roomCode.Length < 4)
