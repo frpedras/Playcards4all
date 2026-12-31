@@ -57,6 +57,13 @@ namespace Playcards4all.Editor
                 bonjourServices.AddString(BonjourServiceType);
             }
 
+            // Keep iPhone strictly Portrait while allowing iPad to rotate into Landscape (centered portrait viewport).
+            PlistElementArray ipadOrientations = root.CreateArray("UISupportedInterfaceOrientations~ipad");
+            ipadOrientations.AddString("UIInterfaceOrientationPortrait");
+            ipadOrientations.AddString("UIInterfaceOrientationPortraitUpsideDown");
+            ipadOrientations.AddString("UIInterfaceOrientationLandscapeLeft");
+            ipadOrientations.AddString("UIInterfaceOrientationLandscapeRight");
+
             plist.WriteToFile(plistPath);
         }
 

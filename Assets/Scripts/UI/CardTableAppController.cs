@@ -55,9 +55,17 @@ namespace Playcards4all.UI
         private string _lastNoticeShown;
         private int _nextGuestNumber = 1;
 
+        private const float LandscapePortraitColumnAspect = 0.60f;
+
         private Canvas _canvas;
+        private CanvasScaler _canvasScaler;
+        private SafeAreaFitter _safeFitter;
+        private SafeAreaFitter _tableSafeFitter;
         private RectTransform _safeRoot;
         private RectTransform _tableSafeRoot;
+        private RectTransform _landscapeLeftBorder;
+        private RectTransform _landscapeRightBorder;
+        private Vector2Int _lastLayoutScreenSize;
         private GameObject _lobbyRoot;
         private GameObject _tableRoot;
 
@@ -149,12 +157,41 @@ namespace Playcards4all.UI
 
         private void Awake()
         {
+            ConfigurePlatformOrientation();
             _lobbyDeckConfig = LoadSavedDeckConfig();
             EnsureEventSystem();
             BuildShellUi();
             BuildLobbyUi();
             BuildTableUi();
             ShowLobby();
+            UpdateResponsiveOrientationLayout(true);
+        }
+
+        private static void ConfigurePlatformOrientation()
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            bool isIpad =
+                (!string.IsNullOrEmpty(SystemInfo.deviceModel)
+                 && SystemInfo.deviceModel.StartsWith("iPad", StringComparison.OrdinalIgnoreCase))
+                || UnityEngine.iOS.Device.generation.ToString().StartsWith("iPad", StringComparison.OrdinalIgnoreCase);
+
+            if (isIpad)
+            {
+                Screen.autorotateToPortrait = true;
+                Screen.autorotateToPortraitUpsideDown = true;
+                Screen.autorotateToLandscapeLeft = true;
+                Screen.autorotateToLandscapeRight = true;
+                Screen.orientation = ScreenOrientation.AutoRotation;
+            }
+            else
+            {
+                Screen.autorotateToPortrait = true;
+                Screen.autorotateToPortraitUpsideDown = false;
+                Screen.autorotateToLandscapeLeft = false;
+                Screen.autorotateToLandscapeRight = false;
+                Screen.orientation = ScreenOrientation.Portrait;
+            }
+#endif
         }
 
         private void Update()
@@ -180,6 +217,7 @@ namespace Playcards4all.UI
             AnimateLobbyKeyboardLift();
             AnimateLobbyAtmosphere();
             UpdateJoinSearchingFeedback();
+            UpdateResponsiveOrientationLayout(false);
         }
 
         private void OnDestroy()
@@ -207,12 +245,12 @@ namespace Playcards4all.UI
             _canvas = canvasGo.GetComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
-            scaler.matchWidthOrHeight = 0.5f;
+            _canvasScaler = canvasGo.GetComponent<CanvasScaler>();
+            _canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            _canvasScaler.referenceResolution = new Vector2(1080f, 1920f);
+            _canvasScaler.matchWidthOrHeight = 0.5f;
 
-            // Bright cheerful sky-blue diagonal-striped arcade backdrop.
+            // Bright cheerful sky-blue diagonal-striped arcade backdrop spanning full screen (including iPad landscape borders).
             Image bg = UiFactory.CreateRect("Background", canvasGo.transform).gameObject.AddComponent<Image>();
             bg.sprite = ProceduralCardSprites.SkyBackdrop;
             bg.type = Image.Type.Tiled;
@@ -221,15 +259,70 @@ namespace Playcards4all.UI
             UiFactory.Stretch(bg.rectTransform);
             bg.raycastTarget = false;
 
+            // Subtle shaded side pillars shown only in Landscape (e.g. iPad) to frame the centered portrait column cleanly.
+            Image leftBorder = UiFactory.CreatePanel("LandscapeLeftBorder", canvasGo.transform, new Color(0.02f, 0.16f, 0.34f, 0.34f), false);
+            leftBorder.raycastTarget = false;
+            _landscapeLeftBorder = leftBorder.rectTransform;
+            _landscapeLeftBorder.gameObject.SetActive(false);
+
+            Image rightBorder = UiFactory.CreatePanel("LandscapeRightBorder", canvasGo.transform, new Color(0.02f, 0.16f, 0.34f, 0.34f), false);
+            rightBorder.raycastTarget = false;
+            _landscapeRightBorder = rightBorder.rectTransform;
+            _landscapeRightBorder.gameObject.SetActive(false);
+
             _safeRoot = UiFactory.CreateRect("SafeArea", canvasGo.transform);
             UiFactory.Stretch(_safeRoot);
-            _safeRoot.gameObject.AddComponent<SafeAreaFitter>();
+            _safeFitter = _safeRoot.gameObject.AddComponent<SafeAreaFitter>();
+            _safeFitter.LandscapePortraitAspect = LandscapePortraitColumnAspect;
 
-            // Table root ignores the top camera safe area so the top bar sits all the way up beside the Dynamic Island/notch.
+            // Table root ignores the top camera safe area so the top bar sits cleanly near the top edge.
             _tableSafeRoot = UiFactory.CreateRect("TableSafeArea", canvasGo.transform);
             UiFactory.Stretch(_tableSafeRoot);
-            var tableSafeFitter = _tableSafeRoot.gameObject.AddComponent<SafeAreaFitter>();
-            tableSafeFitter.IgnoreTopSafeArea = true;
+            _tableSafeFitter = _tableSafeRoot.gameObject.AddComponent<SafeAreaFitter>();
+            _tableSafeFitter.IgnoreTopSafeArea = true;
+            _tableSafeFitter.LandscapePortraitAspect = LandscapePortraitColumnAspect;
+        }
+
+        private void UpdateResponsiveOrientationLayout(bool force)
+        {
+            var currentSize = new Vector2Int(Screen.width, Screen.height);
+            if (!force && currentSize == _lastLayoutScreenSize)
+            {
+                return;
+            }
+
+            _lastLayoutScreenSize = currentSize;
+            bool isLandscape = Screen.width > Screen.height && Screen.height > 0;
+
+            if (_canvasScaler != null)
+            {
+                // Match height in Landscape so the centered portrait column keeps exact portrait card/font proportions.
+                _canvasScaler.matchWidthOrHeight = isLandscape ? 1f : 0.5f;
+            }
+
+            _safeFitter?.ForceApply();
+            _tableSafeFitter?.ForceApply();
+
+            if (_landscapeLeftBorder != null && _landscapeRightBorder != null)
+            {
+                _landscapeLeftBorder.gameObject.SetActive(isLandscape);
+                _landscapeRightBorder.gameObject.SetActive(isLandscape);
+
+                if (isLandscape && _tableSafeRoot != null)
+                {
+                    float colMinX = _tableSafeRoot.anchorMin.x;
+                    float colMaxX = _tableSafeRoot.anchorMax.x;
+                    SetAnchors(_landscapeLeftBorder, 0f, 0f, colMinX, 1f);
+                    SetAnchors(_landscapeRightBorder, colMaxX, 0f, 1f, 1f);
+                }
+            }
+
+            if (_currentSnapshot != null && _tableRoot != null && _tableRoot.activeSelf)
+            {
+                Canvas.ForceUpdateCanvases();
+                RefreshPlayAreaCards(_currentSnapshot);
+                RefreshHandCards(_currentSnapshot);
+            }
         }
 
         private void BuildLobbyUi()
@@ -242,7 +335,7 @@ namespace Playcards4all.UI
             lobbyBottomShadow.sprite = ProceduralCardSprites.BottomHandShadow;
             lobbyBottomShadow.color = Color.white;
             lobbyBottomShadow.raycastTarget = false;
-            SetAnchors(lobbyBottomShadow.rectTransform, -0.05f, -0.10f, 1.05f, 0.24f);
+            SetAnchors(lobbyBottomShadow.rectTransform, 0f, -0.10f, 1f, 0.24f);
 
             BuildLobbyDecorativeCardFan(_lobbyRoot.transform);
 
@@ -606,7 +699,7 @@ namespace Playcards4all.UI
             handShadow.sprite = ProceduralCardSprites.BottomHandShadow;
             handShadow.color = Color.white;
             handShadow.raycastTarget = false;
-            SetAnchors(handShadow.rectTransform, -0.05f, -0.10f, 1.05f, 0.275f);
+            SetAnchors(handShadow.rectTransform, 0f, -0.10f, 1f, 0.275f);
 
             // Floating Deck (left), frosted Action Log (middle), and Discard (right) directly over the sky backdrop.
             RectTransform pilesRow = UiFactory.CreateRect("PilesBar", _tableRoot.transform);

@@ -9,6 +9,7 @@ namespace Playcards4all.UI
         private Rect _lastSafeArea;
         private Vector2Int _lastScreenSize;
         private bool _ignoreTopSafeArea;
+        private float _landscapePortraitAspect;
 
         public bool IgnoreTopSafeArea
         {
@@ -18,6 +19,24 @@ namespace Playcards4all.UI
                 if (_ignoreTopSafeArea != value)
                 {
                     _ignoreTopSafeArea = value;
+                    if (_rectTransform != null)
+                    {
+                        Apply();
+                    }
+                }
+            }
+        }
+
+        // When > 0 and the screen is wider than tall (e.g. iPad Landscape), centers a portrait column
+        // of width = height * LandscapePortraitAspect so side borders stay clear of the play area.
+        public float LandscapePortraitAspect
+        {
+            get => _landscapePortraitAspect;
+            set
+            {
+                if (!Mathf.Approximately(_landscapePortraitAspect, value))
+                {
+                    _landscapePortraitAspect = value;
                     if (_rectTransform != null)
                     {
                         Apply();
@@ -42,6 +61,16 @@ namespace Playcards4all.UI
             }
         }
 
+        public void ForceApply()
+        {
+            if (_rectTransform == null)
+            {
+                _rectTransform = GetComponent<RectTransform>();
+            }
+
+            Apply();
+        }
+
         private void Apply()
         {
             _lastSafeArea = Screen.safeArea;
@@ -52,15 +81,26 @@ namespace Playcards4all.UI
                 return;
             }
 
-            Vector2 anchorMin = _lastSafeArea.position;
-            Vector2 anchorMax = _lastSafeArea.position + _lastSafeArea.size;
-            anchorMin.x /= Screen.width;
-            anchorMin.y /= Screen.height;
-            anchorMax.x /= Screen.width;
-            anchorMax.y = _ignoreTopSafeArea ? 1f : (anchorMax.y / Screen.height);
+            float minX = _lastSafeArea.xMin;
+            float maxX = _lastSafeArea.xMax;
+            float minY = _lastSafeArea.yMin;
+            float maxY = _ignoreTopSafeArea ? Screen.height : _lastSafeArea.yMax;
 
-            _rectTransform.anchorMin = anchorMin;
-            _rectTransform.anchorMax = anchorMax;
+            if (_landscapePortraitAspect > 0f && Screen.width > Screen.height)
+            {
+                float safeWidth = maxX - minX;
+                float safeHeight = maxY - minY;
+                float targetWidth = safeHeight * _landscapePortraitAspect;
+                if (targetWidth < safeWidth)
+                {
+                    float margin = (safeWidth - targetWidth) * 0.5f;
+                    minX += margin;
+                    maxX -= margin;
+                }
+            }
+
+            _rectTransform.anchorMin = new Vector2(minX / Screen.width, minY / Screen.height);
+            _rectTransform.anchorMax = new Vector2(maxX / Screen.width, maxY / Screen.height);
             _rectTransform.offsetMin = Vector2.zero;
             _rectTransform.offsetMax = Vector2.zero;
         }
