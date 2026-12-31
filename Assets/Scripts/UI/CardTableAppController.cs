@@ -63,6 +63,7 @@ namespace Playcards4all.UI
 
         // Lobby UI references.
         private RectTransform _lobbyContentRect;
+        private RectTransform _lobbyLogoRect;
         private InputField _usernameInput;
         private InputField _joinCodeInput;
         private Text _lobbyDeckSummaryText;
@@ -177,6 +178,7 @@ namespace Playcards4all.UI
             AnimateHandCardPositions();
             AnimateModalPopIn();
             AnimateLobbyKeyboardLift();
+            AnimateLobbyAtmosphere();
             UpdateJoinSearchingFeedback();
         }
 
@@ -235,6 +237,15 @@ namespace Playcards4all.UI
             _lobbyRoot = UiFactory.CreateRect("LobbyRoot", _safeRoot).gameObject;
             UiFactory.Stretch((RectTransform)_lobbyRoot.transform);
 
+            // Grounded curved depth shadow + decorative translucent fanned cards peeking along the bottom edge.
+            Image lobbyBottomShadow = UiFactory.CreateRect("LobbyBottomShadow", _lobbyRoot.transform).gameObject.AddComponent<Image>();
+            lobbyBottomShadow.sprite = ProceduralCardSprites.BottomHandShadow;
+            lobbyBottomShadow.color = Color.white;
+            lobbyBottomShadow.raycastTarget = false;
+            SetAnchors(lobbyBottomShadow.rectTransform, -0.05f, -0.10f, 1.05f, 0.24f);
+
+            BuildLobbyDecorativeCardFan(_lobbyRoot.transform);
+
             _lobbyContentRect = UiFactory.CreateRect("LobbyContent", _lobbyRoot.transform);
             UiFactory.Stretch(_lobbyContentRect);
 
@@ -242,6 +253,7 @@ namespace Playcards4all.UI
             if (logoTexture != null)
             {
                 RectTransform logoRt = UiFactory.CreateRect("Cards4AllLogo", _lobbyContentRect);
+                _lobbyLogoRect = logoRt;
                 SetAnchors(logoRt, 0.04f, 0.866f, 0.96f, 0.992f);
                 var logoImg = logoRt.gameObject.AddComponent<Image>();
                 logoImg.sprite = Sprite.Create(
@@ -3294,6 +3306,52 @@ namespace Playcards4all.UI
             }
 
             return sb.ToString();
+        }
+
+        private static void BuildLobbyDecorativeCardFan(Transform parent)
+        {
+            RectTransform decorRoot = UiFactory.CreateRect("LobbyDecorCards", parent);
+            decorRoot.anchorMin = new Vector2(0.5f, 0f);
+            decorRoot.anchorMax = new Vector2(0.5f, 0f);
+            decorRoot.pivot = new Vector2(0.5f, 0f);
+            decorRoot.anchoredPosition = new Vector2(0f, -42f);
+            decorRoot.sizeDelta = new Vector2(720f, 180f);
+
+            Suit[] suits = { Suit.Spades, Suit.Hearts, Suit.Clubs, Suit.Diamonds, Suit.Spades };
+            Rank[] ranks = { Rank.Ace, Rank.King, Rank.Queen, Rank.Jack, Rank.Seven };
+            float[] xs = { -220f, -110f, 0f, 110f, 220f };
+            float[] ys = { -22f, -6f, 4f, -6f, -22f };
+            float[] angles = { 18f, 9f, 0f, -9f, -18f };
+
+            for (int i = 0; i < 5; i++)
+            {
+                RectTransform card = UiFactory.CreateCardView(
+                    $"DecorCard_{i}",
+                    decorRoot,
+                    new CardData(-1, suits[i], ranks[i]),
+                    true,
+                    new Vector2(120f, 168f));
+                card.anchorMin = new Vector2(0.5f, 0.5f);
+                card.anchorMax = new Vector2(0.5f, 0.5f);
+                card.anchoredPosition = new Vector2(xs[i], ys[i]);
+                card.localRotation = Quaternion.Euler(0f, 0f, angles[i]);
+                var group = card.gameObject.AddComponent<CanvasGroup>();
+                group.alpha = 0.22f;
+                group.blocksRaycasts = false;
+                group.interactable = false;
+            }
+        }
+
+        private void AnimateLobbyAtmosphere()
+        {
+            if (_lobbyLogoRect == null || _lobbyRoot == null || !_lobbyRoot.activeSelf)
+            {
+                return;
+            }
+
+            float t = Time.unscaledTime;
+            _lobbyLogoRect.anchoredPosition = new Vector2(0f, Mathf.Sin(t * 2.1f) * 6f);
+            _lobbyLogoRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 1.4f) * 1.15f);
         }
 
         private void AnimateLobbyKeyboardLift()
