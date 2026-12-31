@@ -41,7 +41,7 @@ namespace Playcards4all.UI
 
         private static readonly Vector2 PlayCardSize = new Vector2(118f, 164f);
         private static readonly Vector2 HandCardSize = new Vector2(148f, 206f);
-        private static readonly Vector2 PileSize = new Vector2(104f, 144f);
+        private static readonly Vector2 PileSize = new Vector2(144f, 200f);
 
         private LocalLoopbackHub _loopbackHub;
         private HostRoomSession _hostSession;
@@ -112,7 +112,9 @@ namespace Playcards4all.UI
         private Text _discardViewerBanner;
         private Text _viewIndicatorText;
         private Text _toastText;
-        private Text _actionLogText;
+        private readonly Image[] _actionLogPillBorders = new Image[VisibleLogLines];
+        private readonly Image[] _actionLogPillBgs = new Image[VisibleLogLines];
+        private readonly Text[] _actionLogPillTexts = new Text[VisibleLogLines];
         private Image _holdRingImage;
         private Button _infoBtn;
         private Button _leaveBtn;
@@ -123,7 +125,7 @@ namespace Playcards4all.UI
         private string _activeIncomingRequestId;
         private ulong _lastLoggedStateVersion;
         private readonly List<string> _actionLog = new List<string>();
-        private const int MaxStoredLogLines = 30;
+        private const int MaxStoredLogLines = 100;
         private const int VisibleLogLines = 4;
 
         private readonly List<OpponentSeatView> _opponentViews = new List<OpponentSeatView>();
@@ -666,7 +668,7 @@ namespace Playcards4all.UI
             SetAnchors(
                 (RectTransform)matFrame.transform.parent,
                 0.03f,
-                0.344f,
+                0.354f,
                 0.97f,
                 showLoopbackBar ? 0.762f : 0.790f);
 
@@ -723,9 +725,9 @@ namespace Playcards4all.UI
             handShadow.raycastTarget = false;
             SetAnchors(handShadow.rectTransform, 0f, -0.10f, 1f, 0.275f);
 
-            // Floating Deck (left), frosted Action Log (middle), and Discard (right) directly over the sky backdrop.
+            // Floating Deck (left), frosted 4-row Action Log (middle), and Discard (right) directly over the sky backdrop.
             RectTransform pilesRow = UiFactory.CreateRect("PilesBar", _tableRoot.transform);
-            SetAnchors(pilesRow, 0.03f, 0.228f, 0.97f, 0.336f);
+            SetAnchors(pilesRow, 0.03f, 0.226f, 0.97f, 0.348f);
 
             BuildActionLogPanel(pilesRow);
             BuildDeckWidget(pilesRow);
@@ -806,9 +808,8 @@ namespace Playcards4all.UI
 
         private void BuildActionLogPanel(RectTransform parent)
         {
-            Image logBorder = UiFactory.CreatePanel("ActionLogBorder", parent, new Color(1f, 1f, 1f, 0.72f), true);
-            SetAnchors(logBorder.rectTransform, 0.195f, 0.06f, 0.805f, 0.94f);
-            logBorder.raycastTarget = false;
+            Image logBorder = UiFactory.CreatePanel("ActionLogBorder", parent, new Color(1f, 1f, 1f, 0.74f), true);
+            SetAnchors(logBorder.rectTransform, 0.185f, 0.02f, 0.815f, 0.98f);
             var logShadow = logBorder.gameObject.AddComponent<Shadow>();
             logShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.30f);
             logShadow.effectDistance = new Vector2(0f, -4f);
@@ -817,24 +818,58 @@ namespace Playcards4all.UI
             UiFactory.Stretch(logBg.rectTransform, 3f, 3f, 3f, 3f);
             logBg.raycastTarget = false;
 
-            _actionLogText = UiFactory.CreateText("ActionLogText", logBg.transform, string.Empty, 29, AppTheme.InkDark, TextAnchor.LowerLeft, FontStyle.Bold);
-            SetAnchors(_actionLogText.rectTransform, 0.045f, 0.05f, 0.955f, 0.95f);
-            _actionLogText.supportRichText = true;
-            _actionLogText.lineSpacing = 1.06f;
-            _actionLogText.verticalOverflow = VerticalWrapMode.Truncate;
-            _actionLogText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var logButton = logBorder.gameObject.AddComponent<Button>();
+            logButton.targetGraphic = logBg;
+            ColorBlock logColors = logButton.colors;
+            logColors.normalColor = Color.white;
+            logColors.highlightedColor = new Color(1.03f, 1.03f, 1.03f, 1f);
+            logColors.pressedColor = new Color(0.90f, 0.94f, 0.98f, 1f);
+            logButton.colors = logColors;
+            logButton.onClick.AddListener(OpenActionLogHistoryModal);
+
+            // 1 column x 4 big stacked single-line centered pills (newest highlighted at top).
+            const float padX = 0.03f;
+            const float padY = 0.04f;
+            const float gapY = 0.032f;
+            float cellH = (1f - (padY * 2f) - (gapY * (VisibleLogLines - 1))) / VisibleLogLines;
+
+            for (int i = 0; i < VisibleLogLines; i++)
+            {
+                float yMax = 1f - padY - (i * (cellH + gapY));
+                float yMin = yMax - cellH;
+
+                Image pillBorder = UiFactory.CreatePanel($"LogPill_{i}", logBg.transform, AppTheme.InsetBorder, true);
+                SetAnchors(pillBorder.rectTransform, padX, yMin, 1f - padX, yMax);
+                pillBorder.raycastTarget = false;
+
+                Image pillBg = UiFactory.CreatePanel("Bg", pillBorder.transform, Color.white, true);
+                UiFactory.Stretch(pillBg.rectTransform, 2f, 2f, 2f, 2f);
+                pillBg.raycastTarget = false;
+
+                Text pillText = UiFactory.CreateText("Text", pillBg.transform, string.Empty, 30, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+                pillText.supportRichText = true;
+                pillText.resizeTextForBestFit = true;
+                pillText.resizeTextMinSize = 20;
+                pillText.resizeTextMaxSize = 30;
+                UiFactory.Stretch(pillText.rectTransform, 10f, 2f, 10f, 2f);
+
+                _actionLogPillBorders[i] = pillBorder;
+                _actionLogPillBgs[i] = pillBg;
+                _actionLogPillTexts[i] = pillText;
+                pillBorder.gameObject.SetActive(false);
+            }
         }
 
         private void BuildDeckWidget(RectTransform parent)
         {
             // Subtle offset stack cards behind DeckPile so the deck reads as a physical stack.
-            _deckStackLayer2 = CreateDeckStackEdge("DeckStackEdge2", parent, new Vector2(8f, -8f), new Color(0.68f, 0.76f, 0.86f, 1f));
-            _deckStackLayer1 = CreateDeckStackEdge("DeckStackEdge1", parent, new Vector2(4f, -4f), new Color(0.84f, 0.89f, 0.95f, 1f));
+            _deckStackLayer2 = CreateDeckStackEdge("DeckStackEdge2", parent, new Vector2(9f, -9f), new Color(0.68f, 0.76f, 0.86f, 1f));
+            _deckStackLayer1 = CreateDeckStackEdge("DeckStackEdge1", parent, new Vector2(4.5f, -4.5f), new Color(0.84f, 0.89f, 0.95f, 1f));
 
             RectTransform deckRt = UiFactory.CreateRect("DeckPile", parent);
             _deckRect = deckRt;
-            deckRt.anchorMin = new Vector2(0.092f, 0.52f);
-            deckRt.anchorMax = new Vector2(0.092f, 0.52f);
+            deckRt.anchorMin = new Vector2(0.088f, 0.52f);
+            deckRt.anchorMax = new Vector2(0.088f, 0.52f);
             deckRt.sizeDelta = PileSize;
 
             _deckPileImage = deckRt.gameObject.AddComponent<Image>();
@@ -843,9 +878,9 @@ namespace Playcards4all.UI
             deckShadow.effectColor = new Color(0.03f, 0.18f, 0.38f, 0.36f);
             deckShadow.effectDistance = new Vector2(0f, -5f);
 
-            _deckCountText = UiFactory.CreateText("DeckCount", deckRt, "0", 46, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _deckCountText = UiFactory.CreateText("DeckCount", deckRt, "0", 58, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_deckCountText.rectTransform);
-            UiFactory.AddCrispOutline(_deckCountText, Color.black, 2.8f);
+            UiFactory.AddCrispOutline(_deckCountText, Color.black, 3.2f);
 
             var drag = deckRt.gameObject.AddComponent<CardDragWidget>();
             drag.Clicked += eventData => SendAction(new ActionRequestMessage { action = RoomActionType.Draw });
@@ -868,8 +903,8 @@ namespace Playcards4all.UI
         private static GameObject CreateDeckStackEdge(string name, RectTransform parent, Vector2 offset, Color tint)
         {
             RectTransform rt = UiFactory.CreateRect(name, parent);
-            rt.anchorMin = new Vector2(0.092f, 0.52f);
-            rt.anchorMax = new Vector2(0.092f, 0.52f);
+            rt.anchorMin = new Vector2(0.088f, 0.52f);
+            rt.anchorMax = new Vector2(0.088f, 0.52f);
             rt.sizeDelta = PileSize;
             rt.anchoredPosition = offset;
             var img = rt.gameObject.AddComponent<Image>();
@@ -883,8 +918,8 @@ namespace Playcards4all.UI
         {
             RectTransform discardRt = UiFactory.CreateRect("DiscardPile", parent);
             _discardRect = discardRt;
-            discardRt.anchorMin = new Vector2(0.908f, 0.50f);
-            discardRt.anchorMax = new Vector2(0.908f, 0.50f);
+            discardRt.anchorMin = new Vector2(0.912f, 0.50f);
+            discardRt.anchorMax = new Vector2(0.912f, 0.50f);
             discardRt.sizeDelta = PileSize;
 
             // Translucent discard dock with crisp rounded outline and faint X when empty.
@@ -901,13 +936,13 @@ namespace Playcards4all.UI
             outlineImg.color = new Color(1f, 1f, 1f, 0.65f);
             outlineImg.raycastTarget = false;
 
-            Text emptyCross = UiFactory.CreateText("DiscardEmptyHint", discardRt, "×", 64, new Color(1f, 0.56f, 0.44f, 0.34f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Text emptyCross = UiFactory.CreateText("DiscardEmptyHint", discardRt, "×", 80, new Color(1f, 0.56f, 0.44f, 0.34f), TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(emptyCross.rectTransform);
             _discardEmptyHint = emptyCross.gameObject;
 
-            _discardCountText = UiFactory.CreateText("DiscardCount", discardRt, "0", 46, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _discardCountText = UiFactory.CreateText("DiscardCount", discardRt, "0", 58, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_discardCountText.rectTransform);
-            UiFactory.AddCrispOutline(_discardCountText, Color.black, 2.8f);
+            UiFactory.AddCrispOutline(_discardCountText, Color.black, 3.2f);
 
             var drag = discardRt.gameObject.AddComponent<CardDragWidget>();
             drag.Clicked += eventData => SendAction(new ActionRequestMessage { action = RoomActionType.TakeTopDiscardToHand });
@@ -1502,30 +1537,35 @@ namespace Playcards4all.UI
 
         private void RefreshActionLogUi()
         {
-            if (_actionLogText == null)
+            for (int slot = 0; slot < VisibleLogLines; slot++)
             {
-                return;
-            }
-
-            int start = Mathf.Max(0, _actionLog.Count - VisibleLogLines);
-            var sb = new System.Text.StringBuilder();
-            for (int i = start; i < _actionLog.Count; i++)
-            {
-                if (i > start)
+                Image border = _actionLogPillBorders[slot];
+                Image bg = _actionLogPillBgs[slot];
+                Text txt = _actionLogPillTexts[slot];
+                if (border == null || bg == null || txt == null)
                 {
-                    sb.Append('\n');
+                    continue;
                 }
 
-                int ageFromNewest = (_actionLog.Count - 1) - i;
-                bool isNewest = ageFromNewest == 0;
-                string baseColor = ageFromNewest == 0
-                    ? "#0F2744"
-                    : (ageFromNewest == 1 ? "#3F5A78" : (ageFromNewest == 2 ? "#627C98" : "#8098B0"));
-                string styled = FormatActionLogSymbols(_actionLog[i], isNewest);
-                sb.Append($"<color={baseColor}>{styled}</color>");
-            }
+                // Newest entry sits at slot 0 (top), flowing downward through the 4 stacked pills.
+                int logIndex = (_actionLog.Count - 1) - slot;
+                if (logIndex < 0)
+                {
+                    border.gameObject.SetActive(false);
+                    continue;
+                }
 
-            _actionLogText.text = sb.ToString();
+                border.gameObject.SetActive(true);
+                bool isNewest = slot == 0;
+                border.color = isNewest ? AppTheme.Blue : AppTheme.InsetBorder;
+                bg.color = isNewest ? Color.white : new Color(0.92f, 0.96f, 1f, 0.92f);
+
+                string baseColor = slot == 0
+                    ? "#0F2744"
+                    : (slot == 1 ? "#36516E" : (slot == 2 ? "#556F8C" : "#738CA6"));
+                string styled = FormatActionLogSymbols(_actionLog[logIndex], isNewest);
+                txt.text = $"<color={baseColor}>{styled}</color>";
+            }
         }
 
         private static string FormatActionLogSymbols(string raw, bool highlight)
@@ -3235,6 +3275,87 @@ namespace Playcards4all.UI
                     boolValue = true
                 });
             });
+        }
+
+        private void OpenActionLogHistoryModal()
+        {
+            if (_actionLog.Count == 0)
+            {
+                ShowToast("No plays yet.");
+                return;
+            }
+
+            int total = _actionLog.Count;
+            RectTransform panel = CreateModalPanel($"History  •  {total}", 680f, 760f, null, AppTheme.Blue);
+            RectTransform body = CreateModalBody(panel);
+
+            Image trayBorder = UiFactory.CreatePanel("HistoryTrayBorder", body, AppTheme.InsetBorder, true);
+            UiFactory.Stretch(trayBorder.rectTransform);
+
+            Image trayBg = UiFactory.CreatePanel("HistoryTrayBg", trayBorder.transform, AppTheme.InsetLight, true);
+            UiFactory.Stretch(trayBg.rectTransform, 3f, 3f, 3f, 3f);
+
+            RectTransform scrollGo = UiFactory.CreateRect("HistoryScroll", trayBg.transform);
+            UiFactory.Stretch(scrollGo, 8f, 8f, 8f, 8f);
+
+            var scroll = scrollGo.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.decelerationRate = 0.12f;
+            scrollGo.gameObject.AddComponent<RectMask2D>();
+            var viewportRay = scrollGo.gameObject.AddComponent<Image>();
+            viewportRay.color = new Color(0f, 0f, 0f, 0.001f);
+
+            RectTransform content = UiFactory.CreateRect("HistoryContent", scrollGo);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.offsetMin = Vector2.zero;
+            content.offsetMax = Vector2.zero;
+
+            const float itemHeight = 62f;
+            const float spacing = 10f;
+            const float padTop = 8f;
+            float totalHeight = (padTop * 2f) + (total * itemHeight) + (Mathf.Max(0, total - 1) * spacing);
+            content.sizeDelta = new Vector2(0f, totalHeight);
+            scroll.content = content;
+            scroll.viewport = scrollGo;
+            scroll.verticalNormalizedPosition = 1f;
+
+            for (int row = 0; row < total; row++)
+            {
+                int logIndex = (total - 1) - row;
+                bool isNewest = row == 0;
+                float yTop = -(padTop + (row * (itemHeight + spacing)));
+
+                Image itemBorder = UiFactory.CreatePanel($"HistoryRow_{row}", content, isNewest ? AppTheme.Blue : AppTheme.InsetBorder, true);
+                itemBorder.raycastTarget = false;
+                itemBorder.rectTransform.anchorMin = new Vector2(0f, 1f);
+                itemBorder.rectTransform.anchorMax = new Vector2(1f, 1f);
+                itemBorder.rectTransform.pivot = new Vector2(0.5f, 1f);
+                itemBorder.rectTransform.anchoredPosition = new Vector2(0f, yTop);
+                itemBorder.rectTransform.sizeDelta = new Vector2(-8f, itemHeight);
+
+                Image itemBg = UiFactory.CreatePanel("Bg", itemBorder.transform, isNewest ? Color.white : new Color(0.96f, 0.985f, 1f, 1f), true);
+                UiFactory.Stretch(itemBg.rectTransform, 2f, 2f, 2f, 2f);
+                itemBg.raycastTarget = false;
+
+                Text numTxt = UiFactory.CreateText("Num", itemBg.transform, $"#{logIndex + 1}", 22, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                numTxt.rectTransform.anchorMin = new Vector2(0f, 0f);
+                numTxt.rectTransform.anchorMax = new Vector2(0f, 1f);
+                numTxt.rectTransform.pivot = new Vector2(0f, 0.5f);
+                numTxt.rectTransform.anchoredPosition = new Vector2(16f, 0f);
+                numTxt.rectTransform.sizeDelta = new Vector2(76f, 0f);
+
+                string baseColor = isNewest ? "#0F2744" : "#304B69";
+                string styled = FormatActionLogSymbols(_actionLog[logIndex], isNewest);
+                Text entryTxt = UiFactory.CreateText("Entry", itemBg.transform, $"<color={baseColor}>{styled}</color>", 28, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+                entryTxt.supportRichText = true;
+                entryTxt.resizeTextForBestFit = true;
+                entryTxt.resizeTextMinSize = 20;
+                entryTxt.resizeTextMaxSize = 28;
+                UiFactory.Stretch(entryTxt.rectTransform, 90f, 2f, 24f, 2f);
+            }
         }
 
         private void OpenDiscardBrowser()
