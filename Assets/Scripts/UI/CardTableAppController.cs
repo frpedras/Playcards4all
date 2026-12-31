@@ -429,6 +429,19 @@ namespace Playcards4all.UI
             errShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.70f);
             errShadow.effectDistance = new Vector2(0f, -3f);
 
+            // Compact top-right "?" button opening the 1-screen Touch Gestures Guide.
+            Button helpBtn = UiFactory.CreateButton("LobbyHelpBtn", _lobbyRoot.transform, "?", AppTheme.Gold, AppTheme.InkDark, 36);
+            RectTransform helpRt = (RectTransform)helpBtn.transform;
+            helpRt.anchorMin = new Vector2(1f, 1f);
+            helpRt.anchorMax = new Vector2(1f, 1f);
+            helpRt.pivot = new Vector2(1f, 1f);
+            helpRt.anchoredPosition = new Vector2(-24f, -14f);
+            helpRt.sizeDelta = new Vector2(68f, 68f);
+            var helpShadow = helpRt.gameObject.AddComponent<Shadow>();
+            helpShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.36f);
+            helpShadow.effectDistance = new Vector2(0f, -4f);
+            helpBtn.onClick.AddListener(OpenGesturesGuideModal);
+
             RefreshLobbyDeckButtons();
         }
 
@@ -1021,6 +1034,53 @@ namespace Playcards4all.UI
 #else
             _lobbyErrorText.text = "Use 'Create Room' + '+ Guest' for Editor testing. Real Wi-Fi joining activates on iPhone/iPad builds.";
 #endif
+        }
+
+        private void OpenGesturesGuideModal()
+        {
+            _overlayLayerRect.SetParent(_safeRoot, false);
+            _overlayLayerRect.SetAsLastSibling();
+            UiFactory.Stretch(_overlayLayerRect);
+
+            RectTransform panel = CreateModalPanel("Quick Gestures", 680f, 640f, null, AppTheme.Blue);
+            RectTransform body = CreateModalBody(panel);
+
+            CreateGestureRow(body, "TAP DECK", "Draw top card to your hand", AppTheme.Blue, 0.85f, 0.99f);
+            CreateGestureRow(body, "HOLD DECK", "Shuffle or Gather & Shuffle all", AppTheme.Blue, 0.70f, 0.84f);
+            CreateGestureRow(body, "DRAG CARD", "Play face-up, deal, or reorder hand", AppTheme.Green, 0.55f, 0.69f);
+            CreateGestureRow(body, "DRAG & HOLD", "Drop face-down or return to bottom", AppTheme.Green, 0.40f, 0.54f);
+            CreateGestureRow(body, "HOLD DISCARD", "Browse & take any discarded card", AppTheme.Coral, 0.25f, 0.39f);
+            CreateGestureRow(body, "TAP PLAYER", "Request 1 random card (Yes / No)", AppTheme.GoldDark, 0.10f, 0.24f);
+
+            Text tip = UiFactory.CreateText(
+                "OfflineTip",
+                body,
+                "Keep Wi-Fi ON to play nearby  •  No internet needed",
+                20,
+                AppTheme.InkMuted,
+                TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+            SetAnchors(tip.rectTransform, 0f, 0f, 1f, 0.09f);
+        }
+
+        private static void CreateGestureRow(
+            RectTransform parent,
+            string badge,
+            string description,
+            Color badgeColor,
+            float yMin,
+            float yMax)
+        {
+            Image rowBg = UiFactory.CreatePanel($"Gesture_{badge}", parent, AppTheme.InsetLight, true);
+            SetAnchors(rowBg.rectTransform, 0f, yMin, 1f, yMax);
+
+            Image pill = UiFactory.CreatePanel("Pill", rowBg.transform, badgeColor, true);
+            SetAnchors(pill.rectTransform, 0.02f, 0.14f, 0.36f, 0.86f);
+            Text pillTxt = UiFactory.CreateText("PillText", pill.transform, badge, 18, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(pillTxt.rectTransform, 6f, 0f, 6f, 0f);
+
+            Text descTxt = UiFactory.CreateText("Desc", rowBg.transform, description, 22, AppTheme.InkDark, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(descTxt.rectTransform, 0.39f, 0.05f, 0.97f, 0.95f);
         }
 
         private void OpenRemoteTakeoverConfirmModal(ClientRoomSession client, string roomCode, string username)
