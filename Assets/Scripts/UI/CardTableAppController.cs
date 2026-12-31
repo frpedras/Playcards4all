@@ -58,6 +58,7 @@ namespace Playcards4all.UI
         private GameObject _tableRoot;
 
         // Lobby UI references.
+        private RectTransform _lobbyContentRect;
         private InputField _usernameInput;
         private InputField _joinCodeInput;
         private Text _lobbyDeckSummaryText;
@@ -163,6 +164,7 @@ namespace Playcards4all.UI
 
             AnimateHandCardPositions();
             AnimateModalPopIn();
+            AnimateLobbyKeyboardLift();
         }
 
         private void OnDestroy()
@@ -220,10 +222,13 @@ namespace Playcards4all.UI
             _lobbyRoot = UiFactory.CreateRect("LobbyRoot", _safeRoot).gameObject;
             UiFactory.Stretch((RectTransform)_lobbyRoot.transform);
 
+            _lobbyContentRect = UiFactory.CreateRect("LobbyContent", _lobbyRoot.transform);
+            UiFactory.Stretch(_lobbyContentRect);
+
             Texture2D logoTexture = Resources.Load<Texture2D>("Cards4AllLogo");
             if (logoTexture != null)
             {
-                RectTransform logoRt = UiFactory.CreateRect("Cards4AllLogo", _lobbyRoot.transform);
+                RectTransform logoRt = UiFactory.CreateRect("Cards4AllLogo", _lobbyContentRect);
                 SetAnchors(logoRt, 0.04f, 0.866f, 0.96f, 0.992f);
                 var logoImg = logoRt.gameObject.AddComponent<Image>();
                 logoImg.sprite = Sprite.Create(
@@ -239,13 +244,13 @@ namespace Playcards4all.UI
             }
             else
             {
-                Text title = UiFactory.CreateText("Title", _lobbyRoot.transform, "Cards 4 All", 78, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Text title = UiFactory.CreateText("Title", _lobbyContentRect, "Cards 4 All", 78, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
                 SetAnchors(title.rectTransform, 0.06f, 0.875f, 0.94f, 0.960f);
             }
 
             Text subtitle = UiFactory.CreateText(
                 "Subtitle",
-                _lobbyRoot.transform,
+                _lobbyContentRect,
                 "The app provides the cards. You provide the rules.",
                 30,
                 Color.white,
@@ -257,7 +262,7 @@ namespace Playcards4all.UI
             subShadow.effectDistance = new Vector2(0f, -3f);
 
             // Compact single-row profile pill with saved name (defaults to random "Player XXXX").
-            Image userCard = UiFactory.CreateElevatedCard("UsernameCard", _lobbyRoot.transform, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 8f);
+            Image userCard = UiFactory.CreateElevatedCard("UsernameCard", _lobbyContentRect, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 8f);
             SetAnchors((RectTransform)userCard.transform.parent, 0.055f, 0.722f, 0.945f, 0.802f);
 
             Text userLabel = UiFactory.CreateText("UserLabel", userCard.transform, "NAME", 24, AppTheme.InkMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -286,7 +291,7 @@ namespace Playcards4all.UI
             });
 
             // --- MODE 1: CREATE ROOM (Bright white card + vibrant green header & CTA) ---
-            Image createCard = UiFactory.CreateElevatedCard("CreateCard", _lobbyRoot.transform, AppTheme.CardSurface, AppTheme.GreenDark, 12f);
+            Image createCard = UiFactory.CreateElevatedCard("CreateCard", _lobbyContentRect, AppTheme.CardSurface, AppTheme.GreenDark, 12f);
             SetAnchors((RectTransform)createCard.transform.parent, 0.055f, 0.372f, 0.945f, 0.668f);
 
             Image createHeaderBand = UiFactory.CreatePanel("CreateHeaderBand", createCard.transform, AppTheme.Green, true);
@@ -341,22 +346,22 @@ namespace Playcards4all.UI
             createBtn.onClick.AddListener(OnCreateRoomClicked);
 
             // Crisp sunny divider pill between Create and Join modes.
-            Image leftLine = UiFactory.CreatePanel("DividerLeft", _lobbyRoot.transform, new Color(1f, 1f, 1f, 0.55f), false);
+            Image leftLine = UiFactory.CreatePanel("DividerLeft", _lobbyContentRect, new Color(1f, 1f, 1f, 0.55f), false);
             SetAnchors(leftLine.rectTransform, 0.08f, 0.334f, 0.40f, 0.338f);
             leftLine.raycastTarget = false;
 
-            Image orPill = UiFactory.CreatePanel("OrPill", _lobbyRoot.transform, Color.white, true);
+            Image orPill = UiFactory.CreatePanel("OrPill", _lobbyContentRect, Color.white, true);
             SetAnchors(orPill.rectTransform, 0.42f, 0.314f, 0.58f, 0.358f);
             orPill.raycastTarget = false;
             Text orText = UiFactory.CreateText("OrLabel", orPill.transform, "OR", 26, AppTheme.BlueDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(orText.rectTransform);
 
-            Image rightLine = UiFactory.CreatePanel("DividerRight", _lobbyRoot.transform, new Color(1f, 1f, 1f, 0.55f), false);
+            Image rightLine = UiFactory.CreatePanel("DividerRight", _lobbyContentRect, new Color(1f, 1f, 1f, 0.55f), false);
             SetAnchors(rightLine.rectTransform, 0.60f, 0.334f, 0.92f, 0.338f);
             rightLine.raycastTarget = false;
 
             // --- MODE 2: JOIN ROOM (Bright white card + vibrant royal blue header & CTA) ---
-            Image joinCard = UiFactory.CreateElevatedCard("JoinCard", _lobbyRoot.transform, AppTheme.CardSurface, AppTheme.BlueDark, 12f);
+            Image joinCard = UiFactory.CreateElevatedCard("JoinCard", _lobbyContentRect, AppTheme.CardSurface, AppTheme.BlueDark, 12f);
             SetAnchors((RectTransform)joinCard.transform.parent, 0.055f, 0.095f, 0.945f, 0.300f);
 
             Image joinHeaderBand = UiFactory.CreatePanel("JoinHeaderBand", joinCard.transform, AppTheme.Blue, true);
@@ -368,14 +373,28 @@ namespace Playcards4all.UI
             Text joinSub = UiFactory.CreateText("JoinSub", joinHeaderBand.transform, "Offline Wi-Fi", 25, new Color(0.90f, 0.96f, 1f, 1f), TextAnchor.MiddleRight, FontStyle.Bold);
             SetAnchors(joinSub.rectTransform, 0.55f, 0f, 0.96f, 1f);
 
-            _joinCodeInput = UiFactory.CreateInputField("JoinCodeInput", joinCard.transform, "Code (e.g. K7P4)", string.Empty, 8, 38);
+            _joinCodeInput = UiFactory.CreateInputField("JoinCodeInput", joinCard.transform, "CODE", string.Empty, 6, 44);
             SetAnchors((RectTransform)_joinCodeInput.transform, 0.05f, 0.12f, 0.60f, 0.53f);
+            _joinCodeInput.contentType = InputField.ContentType.Alphanumeric;
+            _joinCodeInput.textComponent.alignment = TextAnchor.MiddleCenter;
+            if (_joinCodeInput.placeholder is Text codePlaceholder)
+            {
+                codePlaceholder.alignment = TextAnchor.MiddleCenter;
+            }
+            _joinCodeInput.onValueChanged.AddListener(raw =>
+            {
+                string cleaned = SanitizeRoomCodeInput(raw);
+                if (cleaned != _joinCodeInput.text)
+                {
+                    _joinCodeInput.SetTextWithoutNotify(cleaned);
+                }
+            });
 
             Button joinBtn = UiFactory.CreateButton("JoinRoomBtn", joinCard.transform, "JOIN", AppTheme.Blue, Color.white, 36);
             SetAnchors((RectTransform)joinBtn.transform, 0.64f, 0.12f, 0.95f, 0.53f);
             joinBtn.onClick.AddListener(OnJoinRoomFromLobbyClicked);
 
-            _lobbyErrorText = UiFactory.CreateText("LobbyError", _lobbyRoot.transform, string.Empty, 28, AppTheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _lobbyErrorText = UiFactory.CreateText("LobbyError", _lobbyContentRect, string.Empty, 28, AppTheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(_lobbyErrorText.rectTransform, 0.06f, 0.020f, 0.94f, 0.088f);
             var errShadow = _lobbyErrorText.gameObject.AddComponent<Shadow>();
             errShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.70f);
@@ -3121,6 +3140,53 @@ namespace Playcards4all.UI
             RectTransform body = UiFactory.CreateRect("ModalBody", panel);
             UiFactory.Stretch(body, 26f, 22f, 26f, 104f);
             return body;
+        }
+
+        private static string SanitizeRoomCodeInput(string raw)
+        {
+            if (string.IsNullOrEmpty(raw))
+            {
+                return string.Empty;
+            }
+
+            var sb = new System.Text.StringBuilder(raw.Length);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                char ch = raw[i];
+                if (char.IsLetterOrDigit(ch))
+                {
+                    sb.Append(char.ToUpperInvariant(ch));
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        private void AnimateLobbyKeyboardLift()
+        {
+            if (_lobbyContentRect == null || _lobbyRoot == null || !_lobbyRoot.activeSelf)
+            {
+                return;
+            }
+
+            bool liftForCode = _joinCodeInput != null && _joinCodeInput.isFocused;
+            float targetY = 0f;
+            if (liftForCode)
+            {
+                float keyboardFrac = TouchScreenKeyboard.visible && Screen.height > 0 && TouchScreenKeyboard.area.height > 0f
+                    ? Mathf.Clamp(TouchScreenKeyboard.area.height / Screen.height, 0.28f, 0.48f)
+                    : 0.34f;
+                float canvasHeight = _lobbyContentRect.rect.height > 100f ? _lobbyContentRect.rect.height : 1920f;
+                targetY = canvasHeight * (keyboardFrac * 0.78f);
+            }
+
+            Vector2 pos = _lobbyContentRect.anchoredPosition;
+            if (Mathf.Abs(pos.y - targetY) > 0.5f)
+            {
+                float lerpT = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
+                pos.y = Mathf.Lerp(pos.y, targetY, lerpT);
+                _lobbyContentRect.anchoredPosition = pos;
+            }
         }
 
         private void AnimateModalPopIn()
