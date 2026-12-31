@@ -122,6 +122,7 @@ namespace Playcards4all.UI
         private Button _switchViewBtn;
 
         private float _toastTimer;
+        private float _localLeaveFallbackTimer;
         private string _activeIncomingRequestId;
         private ulong _lastLoggedStateVersion;
         private readonly List<string> _actionLog = new List<string>();
@@ -211,6 +212,17 @@ namespace Playcards4all.UI
                 if (_toastTimer <= 0f && _toastText != null)
                 {
                     _toastText.text = string.Empty;
+                }
+            }
+
+            if (_localLeaveFallbackTimer > 0f)
+            {
+                _localLeaveFallbackTimer -= Time.unscaledDeltaTime;
+                if (_localLeaveFallbackTimer <= 0f)
+                {
+                    TeardownSessions();
+                    ShowLobby();
+                    _lobbyErrorText.text = "You left the room.";
                 }
             }
 
@@ -1188,6 +1200,14 @@ namespace Playcards4all.UI
 
             client.Disconnected += reason =>
             {
+                if (_localLeaveFallbackTimer > 0f)
+                {
+                    TeardownSessions();
+                    ShowLobby();
+                    _lobbyErrorText.text = "You left the room.";
+                    return;
+                }
+
                 if (_lobbyRoot.activeSelf)
                 {
                     _lobbyErrorText.text = reason;
@@ -3158,6 +3178,13 @@ namespace Playcards4all.UI
                 {
                     action = isHostView ? RoomActionType.EndRoom : RoomActionType.LeaveRoom
                 });
+
+                // On a remote guest device (no local host session), guarantee return to Lobby
+                // after a short flush window even if the host is unreachable or drops first.
+                if (!isHostView && _hostSession == null)
+                {
+                    _localLeaveFallbackTimer = 0.25f;
+                }
             });
         }
 
@@ -3756,6 +3783,7 @@ namespace Playcards4all.UI
             }
 
             _loopbackHub = null;
+            _localLeaveFallbackTimer = 0f;
             SetJoiningState(false);
             _currentSnapshot = null;
             _selectedHandCardId = null;

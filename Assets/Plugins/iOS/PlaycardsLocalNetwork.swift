@@ -119,7 +119,10 @@ final class PlaycardsLocalNetworkManager {
         queue.async {
             guard let conn = self.hostConnections.removeValue(forKey: connectionId) else { return }
             self.connectionBuffers.removeValue(forKey: connectionId)
-            conn.cancel()
+            // Give any final RoomEnded / Replaced frame queued right before disconnect time to flush.
+            self.queue.asyncAfter(deadline: .now() + 0.15) {
+                conn.cancel()
+            }
         }
     }
 

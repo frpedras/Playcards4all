@@ -493,7 +493,7 @@ namespace Playcards4all.Networking
                         return true;
                     }
 
-                    RemovePlayerAndDisconnect(actor, $"- {actor.Username}");
+                    RemovePlayerAndDisconnect(actor, $"- {actor.Username}", "You left the room.");
                     return true;
 
                 case RoomActionType.KickPlayer:
@@ -510,7 +510,7 @@ namespace Playcards4all.Networking
                         return false;
                     }
 
-                    RemovePlayerAndDisconnect(kicked, $"× {kicked.Username}");
+                    RemovePlayerAndDisconnect(kicked, $"× {kicked.Username}", "You were removed by the host.");
                     return true;
 
                 case RoomActionType.ChangeRoomId:
@@ -592,17 +592,19 @@ namespace Playcards4all.Networking
             return "?";
         }
 
-        private void RemovePlayerAndDisconnect(PlayerState player, string notice)
+        private void RemovePlayerAndDisconnect(PlayerState player, string tableNotice, string clientReason)
         {
             if (_playerIdToConnection.TryGetValue(player.PlayerId, out string connId))
             {
                 _playerIdToConnection.Remove(player.PlayerId);
                 _connectionToPlayerId.Remove(connId);
-                _transport.DisconnectClient(connId, notice);
+                string endJson = NetworkEnvelope.Pack(MessageTypes.RoomEnded, Table.StateVersion, new NoticeMessage { reason = clientReason });
+                _transport.SendToClient(connId, endJson);
+                _transport.DisconnectClient(connId, clientReason);
             }
 
             Table.RemovePlayerAndDropHandFaceDown(player.PlayerId, out _);
-            BroadcastSnapshots(notice);
+            BroadcastSnapshots(tableNotice);
         }
 
         private void EndRoom(string reason)
