@@ -277,11 +277,14 @@ namespace Playcards4all.UI
                 "Subtitle",
                 _lobbyContentRect,
                 "The app provides the cards. You provide the rules.",
-                30,
+                34,
                 Color.white,
                 TextAnchor.MiddleCenter,
                 FontStyle.Bold);
-            SetAnchors(subtitle.rectTransform, 0.06f, 0.822f, 0.94f, 0.868f);
+            SetAnchors(subtitle.rectTransform, 0.04f, 0.818f, 0.96f, 0.868f);
+            subtitle.resizeTextForBestFit = true;
+            subtitle.resizeTextMinSize = 24;
+            subtitle.resizeTextMaxSize = 34;
             var subShadow = subtitle.gameObject.AddComponent<Shadow>();
             subShadow.effectColor = new Color(0.04f, 0.32f, 0.62f, 0.55f);
             subShadow.effectDistance = new Vector2(0f, -3f);
@@ -290,15 +293,15 @@ namespace Playcards4all.UI
             Image userCard = UiFactory.CreateElevatedCard("UsernameCard", _lobbyContentRect, AppTheme.CardSurface, AppTheme.CardSurfaceShadow, 8f);
             SetAnchors((RectTransform)userCard.transform.parent, 0.055f, 0.722f, 0.945f, 0.802f);
 
-            Text userLabel = UiFactory.CreateText("UserLabel", userCard.transform, "NAME", 24, AppTheme.InkMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            SetAnchors(userLabel.rectTransform, 0.02f, 0.12f, 0.19f, 0.88f);
+            Text userLabel = UiFactory.CreateText("UserLabel", userCard.transform, "NAME", 28, AppTheme.InkMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(userLabel.rectTransform, 0.02f, 0.12f, 0.20f, 0.88f);
 
             string initialName = LoadOrCreateDefaultUsername();
-            _usernameInput = UiFactory.CreateInputField("UsernameInput", userCard.transform, "Enter name...", initialName, 16, 36);
-            SetAnchors((RectTransform)_usernameInput.transform, 0.20f, 0.14f, 0.85f, 0.86f);
+            _usernameInput = UiFactory.CreateInputField("UsernameInput", userCard.transform, "Enter name...", initialName, 16, 40);
+            SetAnchors((RectTransform)_usernameInput.transform, 0.21f, 0.14f, 0.85f, 0.86f);
             _usernameInput.onEndEdit.AddListener(SaveUsernameIfValid);
 
-            Button clearNameBtn = UiFactory.CreateButton("ClearNameBtn", userCard.transform, "×", AppTheme.Grey, AppTheme.InkDark, 34);
+            Button clearNameBtn = UiFactory.CreateButton("ClearNameBtn", userCard.transform, "×", AppTheme.Grey, AppTheme.InkDark, 38);
             SetAnchors((RectTransform)clearNameBtn.transform, 0.87f, 0.14f, 0.975f, 0.86f);
             clearNameBtn.onClick.AddListener(() =>
             {
@@ -319,16 +322,19 @@ namespace Playcards4all.UI
             Image createCard = UiFactory.CreateElevatedCard("CreateCard", _lobbyContentRect, AppTheme.CardSurface, AppTheme.GreenDark, 12f);
             SetAnchors((RectTransform)createCard.transform.parent, 0.055f, 0.388f, 0.945f, 0.706f);
 
-            Text createHeader = UiFactory.CreateText("CreateHeader", createCard.transform, "DECK", 28, AppTheme.GreenDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(createHeader.rectTransform, 0.05f, 0.82f, 0.34f, 0.96f);
+            Text createHeader = UiFactory.CreateText("CreateHeader", createCard.transform, "DECK", 32, AppTheme.GreenDark, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(createHeader.rectTransform, 0.05f, 0.82f, 0.32f, 0.96f);
 
             Image deckPill = UiFactory.CreatePanel("DeckSummaryPill", createCard.transform, AppTheme.Gold, true);
-            SetAnchors(deckPill.rectTransform, 0.36f, 0.82f, 0.95f, 0.96f);
-            _lobbyDeckSummaryText = UiFactory.CreateText("DeckSummary", deckPill.transform, string.Empty, 23, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UiFactory.Stretch(_lobbyDeckSummaryText.rectTransform, 6f, 0f, 6f, 0f);
+            SetAnchors(deckPill.rectTransform, 0.34f, 0.82f, 0.95f, 0.96f);
+            _lobbyDeckSummaryText = UiFactory.CreateText("DeckSummary", deckPill.transform, string.Empty, 28, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _lobbyDeckSummaryText.resizeTextForBestFit = true;
+            _lobbyDeckSummaryText.resizeTextMinSize = 20;
+            _lobbyDeckSummaryText.resizeTextMaxSize = 28;
+            UiFactory.Stretch(_lobbyDeckSummaryText.rectTransform, 8f, 0f, 8f, 0f);
 
             // 1-tap deck presets: 40 (Sueca/Bisca), 52 (Classic), 54 (+2 Jokers).
-            _preset40Btn = UiFactory.CreateButton("Preset40", createCard.transform, "40 Cards", AppTheme.Grey, AppTheme.InkDark, 24);
+            _preset40Btn = UiFactory.CreateButton("Preset40", createCard.transform, "40 Cards", AppTheme.Grey, AppTheme.InkDark, 28);
             SetAnchors((RectTransform)_preset40Btn.transform, 0.05f, 0.62f, 0.335f, 0.78f);
             _preset40Btn.onClick.AddListener(() =>
             {
@@ -336,7 +342,7 @@ namespace Playcards4all.UI
                 RefreshLobbyDeckButtons();
             });
 
-            _preset52Btn = UiFactory.CreateButton("Preset52", createCard.transform, "52 Classic", AppTheme.Grey, AppTheme.InkDark, 24);
+            _preset52Btn = UiFactory.CreateButton("Preset52", createCard.transform, "52 Classic", AppTheme.Grey, AppTheme.InkDark, 28);
             SetAnchors((RectTransform)_preset52Btn.transform, 0.358f, 0.62f, 0.642f, 0.78f);
             _preset52Btn.onClick.AddListener(() =>
             {
@@ -344,7 +350,7 @@ namespace Playcards4all.UI
                 RefreshLobbyDeckButtons();
             });
 
-            _preset54Btn = UiFactory.CreateButton("Preset54", createCard.transform, "54 + Jokers", AppTheme.Grey, AppTheme.InkDark, 23);
+            _preset54Btn = UiFactory.CreateButton("Preset54", createCard.transform, "54 + Jokers", AppTheme.Grey, AppTheme.InkDark, 27);
             SetAnchors((RectTransform)_preset54Btn.transform, 0.665f, 0.62f, 0.95f, 0.78f);
             _preset54Btn.onClick.AddListener(() =>
             {
@@ -353,7 +359,7 @@ namespace Playcards4all.UI
             });
 
             // Custom fine-grained toggles: [8] [9] [10] [Jokers: 0].
-            _toggle8Btn = UiFactory.CreateButton("Toggle8", createCard.transform, "8", AppTheme.Grey, AppTheme.InkDark, 38);
+            _toggle8Btn = UiFactory.CreateButton("Toggle8", createCard.transform, "8", AppTheme.Grey, AppTheme.InkDark, 42);
             SetAnchors((RectTransform)_toggle8Btn.transform, 0.05f, 0.35f, 0.23f, 0.57f);
             _toggle8Btn.onClick.AddListener(() =>
             {
@@ -361,7 +367,7 @@ namespace Playcards4all.UI
                 RefreshLobbyDeckButtons();
             });
 
-            _toggle9Btn = UiFactory.CreateButton("Toggle9", createCard.transform, "9", AppTheme.Grey, AppTheme.InkDark, 38);
+            _toggle9Btn = UiFactory.CreateButton("Toggle9", createCard.transform, "9", AppTheme.Grey, AppTheme.InkDark, 42);
             SetAnchors((RectTransform)_toggle9Btn.transform, 0.255f, 0.35f, 0.435f, 0.57f);
             _toggle9Btn.onClick.AddListener(() =>
             {
@@ -369,7 +375,7 @@ namespace Playcards4all.UI
                 RefreshLobbyDeckButtons();
             });
 
-            _toggle10Btn = UiFactory.CreateButton("Toggle10", createCard.transform, "10", AppTheme.Grey, AppTheme.InkDark, 38);
+            _toggle10Btn = UiFactory.CreateButton("Toggle10", createCard.transform, "10", AppTheme.Grey, AppTheme.InkDark, 42);
             SetAnchors((RectTransform)_toggle10Btn.transform, 0.46f, 0.35f, 0.64f, 0.57f);
             _toggle10Btn.onClick.AddListener(() =>
             {
@@ -377,7 +383,7 @@ namespace Playcards4all.UI
                 RefreshLobbyDeckButtons();
             });
 
-            _jokersBtn = UiFactory.CreateButton("ToggleJokers", createCard.transform, "Jokers: 0", AppTheme.Grey, AppTheme.InkDark, 25);
+            _jokersBtn = UiFactory.CreateButton("ToggleJokers", createCard.transform, "Jokers: 0", AppTheme.Grey, AppTheme.InkDark, 30);
             SetAnchors((RectTransform)_jokersBtn.transform, 0.68f, 0.35f, 0.95f, 0.57f);
             _jokersBtn.onClick.AddListener(() =>
             {
@@ -385,7 +391,7 @@ namespace Playcards4all.UI
                 RefreshLobbyDeckButtons();
             });
 
-            Button createBtn = UiFactory.CreateButton("CreateRoomBtn", createCard.transform, "CREATE ROOM", AppTheme.Green, Color.white, 36);
+            Button createBtn = UiFactory.CreateButton("CreateRoomBtn", createCard.transform, "CREATE ROOM", AppTheme.Green, Color.white, 38);
             SetAnchors((RectTransform)createBtn.transform, 0.05f, 0.06f, 0.95f, 0.28f);
             createBtn.onClick.AddListener(OnCreateRoomClicked);
 
@@ -397,7 +403,7 @@ namespace Playcards4all.UI
             Image orPill = UiFactory.CreatePanel("OrPill", _lobbyContentRect, Color.white, true);
             SetAnchors(orPill.rectTransform, 0.42f, 0.338f, 0.58f, 0.378f);
             orPill.raycastTarget = false;
-            Text orText = UiFactory.CreateText("OrLabel", orPill.transform, "OR", 25, AppTheme.BlueDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Text orText = UiFactory.CreateText("OrLabel", orPill.transform, "OR", 29, AppTheme.BlueDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(orText.rectTransform);
 
             Image rightLine = UiFactory.CreatePanel("DividerRight", _lobbyContentRect, new Color(1f, 1f, 1f, 0.55f), false);
@@ -408,13 +414,16 @@ namespace Playcards4all.UI
             Image joinCard = UiFactory.CreateElevatedCard("JoinCard", _lobbyContentRect, AppTheme.CardSurface, AppTheme.BlueDark, 12f);
             SetAnchors((RectTransform)joinCard.transform.parent, 0.055f, 0.168f, 0.945f, 0.326f);
 
-            Text joinHeader = UiFactory.CreateText("JoinHeader", joinCard.transform, "JOIN WITH CODE", 26, AppTheme.BlueDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(joinHeader.rectTransform, 0.05f, 0.68f, 0.58f, 0.94f);
+            Text joinHeader = UiFactory.CreateText("JoinHeader", joinCard.transform, "JOIN WITH CODE", 30, AppTheme.BlueDark, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SetAnchors(joinHeader.rectTransform, 0.05f, 0.68f, 0.56f, 0.94f);
 
-            Text joinSub = UiFactory.CreateText("JoinSub", joinCard.transform, "Wi-Fi  •  No Internet", 22, AppTheme.InkMuted, TextAnchor.MiddleRight, FontStyle.Bold);
-            SetAnchors(joinSub.rectTransform, 0.52f, 0.68f, 0.95f, 0.94f);
+            Text joinSub = UiFactory.CreateText("JoinSub", joinCard.transform, "Wi-Fi  •  No Internet", 26, AppTheme.InkMuted, TextAnchor.MiddleRight, FontStyle.Bold);
+            SetAnchors(joinSub.rectTransform, 0.54f, 0.68f, 0.95f, 0.94f);
+            joinSub.resizeTextForBestFit = true;
+            joinSub.resizeTextMinSize = 20;
+            joinSub.resizeTextMaxSize = 26;
 
-            _joinCodeInput = UiFactory.CreateInputField("JoinCodeInput", joinCard.transform, "CODE", string.Empty, 6, 44);
+            _joinCodeInput = UiFactory.CreateInputField("JoinCodeInput", joinCard.transform, "CODE", string.Empty, 6, 46);
             SetAnchors((RectTransform)_joinCodeInput.transform, 0.05f, 0.12f, 0.59f, 0.64f);
             _joinCodeInput.contentType = InputField.ContentType.Alphanumeric;
             _joinCodeInput.textComponent.alignment = TextAnchor.MiddleCenter;
@@ -431,11 +440,11 @@ namespace Playcards4all.UI
                 }
             });
 
-            _joinRoomBtn = UiFactory.CreateButton("JoinRoomBtn", joinCard.transform, "JOIN", AppTheme.Blue, Color.white, 36);
+            _joinRoomBtn = UiFactory.CreateButton("JoinRoomBtn", joinCard.transform, "JOIN", AppTheme.Blue, Color.white, 38);
             SetAnchors((RectTransform)_joinRoomBtn.transform, 0.63f, 0.12f, 0.95f, 0.64f);
             _joinRoomBtn.onClick.AddListener(OnJoinRoomFromLobbyClicked);
 
-            _lobbyErrorText = UiFactory.CreateText("LobbyError", _lobbyContentRect, string.Empty, 26, AppTheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _lobbyErrorText = UiFactory.CreateText("LobbyError", _lobbyContentRect, string.Empty, 30, AppTheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(_lobbyErrorText.rectTransform, 0.06f, 0.088f, 0.94f, 0.160f);
             var errShadow = _lobbyErrorText.gameObject.AddComponent<Shadow>();
             errShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.70f);
@@ -476,7 +485,7 @@ namespace Playcards4all.UI
             var pillShadow = roomPillOuter.gameObject.AddComponent<Shadow>();
             pillShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.35f);
             pillShadow.effectDistance = new Vector2(0f, -4f);
-            _roomBadgeText = UiFactory.CreateText("RoomBadge", roomPill.transform, "----", 30, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _roomBadgeText = UiFactory.CreateText("RoomBadge", roomPill.transform, "----", 36, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(_roomBadgeText.rectTransform, 6f, 0f, 6f, 0f);
 
             _leaveBtn = UiFactory.CreateIconButton("LeaveBtn", topBar, ProceduralCardSprites.LeaveIcon, AppTheme.Coral, Color.white, 11f);
@@ -580,14 +589,14 @@ namespace Playcards4all.UI
             }
 
             // Floating discard-viewer & toast banners overlaid along the top/bottom edges of the play area.
-            _discardViewerBanner = UiFactory.CreateText("DiscardViewerBanner", _playAreaRect, string.Empty, 22, AppTheme.Gold, TextAnchor.UpperCenter, FontStyle.Bold);
-            SetAnchors(_discardViewerBanner.rectTransform, 0.04f, 0.91f, 0.96f, 0.99f);
+            _discardViewerBanner = UiFactory.CreateText("DiscardViewerBanner", _playAreaRect, string.Empty, 28, AppTheme.Gold, TextAnchor.UpperCenter, FontStyle.Bold);
+            SetAnchors(_discardViewerBanner.rectTransform, 0.04f, 0.90f, 0.96f, 0.99f);
             var discBannerShadow = _discardViewerBanner.gameObject.AddComponent<Shadow>();
             discBannerShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.70f);
             discBannerShadow.effectDistance = new Vector2(0f, -2f);
 
-            _toastText = UiFactory.CreateText("ToastText", _playAreaRect, string.Empty, 22, Color.white, TextAnchor.LowerCenter, FontStyle.Bold);
-            SetAnchors(_toastText.rectTransform, 0.04f, 0.01f, 0.96f, 0.09f);
+            _toastText = UiFactory.CreateText("ToastText", _playAreaRect, string.Empty, 28, Color.white, TextAnchor.LowerCenter, FontStyle.Bold);
+            SetAnchors(_toastText.rectTransform, 0.04f, 0.01f, 0.96f, 0.10f);
             var toastShadow = _toastText.gameObject.AddComponent<Shadow>();
             toastShadow.effectColor = new Color(0.03f, 0.22f, 0.45f, 0.65f);
             toastShadow.effectDistance = new Vector2(0f, -2f);
@@ -693,10 +702,10 @@ namespace Playcards4all.UI
             UiFactory.Stretch(logBg.rectTransform, 3f, 3f, 3f, 3f);
             logBg.raycastTarget = false;
 
-            _actionLogText = UiFactory.CreateText("ActionLogText", logBg.transform, string.Empty, 24, AppTheme.InkDark, TextAnchor.LowerLeft, FontStyle.Bold);
-            SetAnchors(_actionLogText.rectTransform, 0.045f, 0.07f, 0.955f, 0.93f);
+            _actionLogText = UiFactory.CreateText("ActionLogText", logBg.transform, string.Empty, 29, AppTheme.InkDark, TextAnchor.LowerLeft, FontStyle.Bold);
+            SetAnchors(_actionLogText.rectTransform, 0.045f, 0.05f, 0.955f, 0.95f);
             _actionLogText.supportRichText = true;
-            _actionLogText.lineSpacing = 1.12f;
+            _actionLogText.lineSpacing = 1.06f;
             _actionLogText.verticalOverflow = VerticalWrapMode.Truncate;
             _actionLogText.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
@@ -1068,10 +1077,13 @@ namespace Playcards4all.UI
                 "OfflineTip",
                 body,
                 "Keep Wi-Fi ON to play nearby  •  No internet needed",
-                20,
+                25,
                 AppTheme.InkMuted,
                 TextAnchor.MiddleCenter,
                 FontStyle.Bold);
+            tip.resizeTextForBestFit = true;
+            tip.resizeTextMinSize = 18;
+            tip.resizeTextMaxSize = 25;
             SetAnchors(tip.rectTransform, 0f, 0f, 1f, 0.09f);
         }
 
@@ -1087,12 +1099,18 @@ namespace Playcards4all.UI
             SetAnchors(rowBg.rectTransform, 0f, yMin, 1f, yMax);
 
             Image pill = UiFactory.CreatePanel("Pill", rowBg.transform, badgeColor, true);
-            SetAnchors(pill.rectTransform, 0.02f, 0.14f, 0.36f, 0.86f);
-            Text pillTxt = UiFactory.CreateText("PillText", pill.transform, badge, 18, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(pill.rectTransform, 0.02f, 0.12f, 0.37f, 0.88f);
+            Text pillTxt = UiFactory.CreateText("PillText", pill.transform, badge, 23, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            pillTxt.resizeTextForBestFit = true;
+            pillTxt.resizeTextMinSize = 17;
+            pillTxt.resizeTextMaxSize = 23;
             UiFactory.Stretch(pillTxt.rectTransform, 6f, 0f, 6f, 0f);
 
-            Text descTxt = UiFactory.CreateText("Desc", rowBg.transform, description, 22, AppTheme.InkDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SetAnchors(descTxt.rectTransform, 0.39f, 0.05f, 0.97f, 0.95f);
+            Text descTxt = UiFactory.CreateText("Desc", rowBg.transform, description, 27, AppTheme.InkDark, TextAnchor.MiddleLeft, FontStyle.Bold);
+            descTxt.resizeTextForBestFit = true;
+            descTxt.resizeTextMinSize = 20;
+            descTxt.resizeTextMaxSize = 27;
+            SetAnchors(descTxt.rectTransform, 0.40f, 0.05f, 0.98f, 0.95f);
         }
 
         private void OpenRemoteTakeoverConfirmModal(ClientRoomSession client, string roomCode, string username)
@@ -1786,8 +1804,8 @@ namespace Playcards4all.UI
                 waitPill.raycastTarget = false;
                 waitPill.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
                 waitPill.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-                waitPill.rectTransform.sizeDelta = new Vector2(440f, 56f);
-                Text waitTxt = UiFactory.CreateText("WaitingText", waitPill.transform, $"Waiting for players  •  {snapshot.roomId}", 22, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                waitPill.rectTransform.sizeDelta = new Vector2(520f, 62f);
+                Text waitTxt = UiFactory.CreateText("WaitingText", waitPill.transform, $"Waiting for players  •  {snapshot.roomId}", 27, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
                 UiFactory.Stretch(waitTxt.rectTransform, 12f, 0f, 12f, 0f);
                 return;
             }
@@ -1846,10 +1864,13 @@ namespace Playcards4all.UI
                     "Name",
                     seatBg.transform,
                     title,
-                    compactRow ? 20 : 25,
+                    compactRow ? 24 : 30,
                     opp.isConnected ? AppTheme.InkDark : AppTheme.InkMuted,
                     TextAnchor.MiddleCenter,
                     FontStyle.Bold);
+                nameTxt.resizeTextForBestFit = true;
+                nameTxt.resizeTextMinSize = compactRow ? 18 : 22;
+                nameTxt.resizeTextMaxSize = compactRow ? 24 : 30;
                 SetAnchors(nameTxt.rectTransform, 0.14f, 0.66f, 0.86f, 0.96f);
 
                 // Larger mini fanned card backs (strictly hidden backs — never reveals card identities).
@@ -1866,13 +1887,13 @@ namespace Playcards4all.UI
                 countPill.rectTransform.anchorMin = new Vector2(1f, 0f);
                 countPill.rectTransform.anchorMax = new Vector2(1f, 0f);
                 countPill.rectTransform.pivot = new Vector2(1f, 0f);
-                countPill.rectTransform.sizeDelta = compactRow ? new Vector2(44f, 28f) : new Vector2(54f, 34f);
+                countPill.rectTransform.sizeDelta = compactRow ? new Vector2(50f, 32f) : new Vector2(60f, 38f);
                 countPill.rectTransform.anchoredPosition = new Vector2(-8f, 8f);
                 Text countTxt = UiFactory.CreateText(
                     "Count",
                     countPill.transform,
                     opp.isConnected ? opp.handCount.ToString() : "—",
-                    compactRow ? 17 : 21,
+                    compactRow ? 22 : 26,
                     Color.white,
                     TextAnchor.MiddleCenter,
                     FontStyle.Bold);
@@ -2723,15 +2744,15 @@ namespace Playcards4all.UI
                 badge.rectTransform.anchorMax = new Vector2(0.5f, 1f);
                 badge.rectTransform.pivot = new Vector2(0.5f, 1f);
                 badge.rectTransform.anchoredPosition = new Vector2(0f, -10f);
-                badge.rectTransform.sizeDelta = new Vector2(116f, 28f);
-                Text badgeTxt = UiFactory.CreateText("BadgeText", badge.transform, badgeText, 16, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+                badge.rectTransform.sizeDelta = new Vector2(132f, 32f);
+                Text badgeTxt = UiFactory.CreateText("BadgeText", badge.transform, badgeText, 20, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
                 UiFactory.Stretch(badgeTxt.rectTransform);
             }
 
             iconSlot = UiFactory.CreateRect("IconSlot", contentParent);
             SetAnchors(iconSlot, 0.08f, 0.28f, 0.92f, 0.86f);
 
-            Text title = UiFactory.CreateText("TileLabel", contentParent, label, 28, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Text title = UiFactory.CreateText("TileLabel", contentParent, label, 32, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(title.rectTransform, 0.06f, 0.05f, 0.94f, 0.27f);
             var txtShadow = title.gameObject.AddComponent<Shadow>();
             txtShadow.effectColor = new Color(0f, 0f, 0f, 0.30f);
@@ -2777,7 +2798,7 @@ namespace Playcards4all.UI
             RectTransform panel = CreateModalPanel("Deck Options", 560f, 310f, null, AppTheme.Blue);
             RectTransform body = CreateModalBody(panel);
 
-            Button shuffleBtn = UiFactory.CreateButton("ShuffleBtn", body, "Shuffle Deck", AppTheme.Green, Color.white, 28);
+            Button shuffleBtn = UiFactory.CreateButton("ShuffleBtn", body, "Shuffle Deck", AppTheme.Green, Color.white, 30);
             SetAnchors((RectTransform)shuffleBtn.transform, 0f, 0.54f, 1f, 0.98f);
             shuffleBtn.onClick.AddListener(() =>
             {
@@ -2785,7 +2806,7 @@ namespace Playcards4all.UI
                 SendAction(new ActionRequestMessage { action = RoomActionType.ShuffleDeck });
             });
 
-            Button gatherBtn = UiFactory.CreateButton("GatherOptionBtn", body, "Gather & Shuffle All", AppTheme.Coral, Color.white, 28);
+            Button gatherBtn = UiFactory.CreateButton("GatherOptionBtn", body, "Gather & Shuffle All", AppTheme.Coral, Color.white, 30);
             SetAnchors((RectTransform)gatherBtn.transform, 0f, 0.02f, 1f, 0.46f);
             gatherBtn.onClick.AddListener(() =>
             {
@@ -2826,7 +2847,7 @@ namespace Playcards4all.UI
 
             if (isHostView)
             {
-                Button regenBtn = UiFactory.CreateButton("InfoRegenCode", body, "New Code", AppTheme.Blue, Color.white, 26);
+                Button regenBtn = UiFactory.CreateButton("InfoRegenCode", body, "New Code", AppTheme.Blue, Color.white, 30);
                 SetAnchors((RectTransform)regenBtn.transform, 0.52f, 0.77f, 1f, 0.99f);
                 regenBtn.onClick.AddListener(() =>
                 {
@@ -2848,10 +2869,13 @@ namespace Playcards4all.UI
                 "DeckRuleText",
                 deckBg.transform,
                 $"Deck:  {_currentSnapshot.deckConfig.ToBadgeLabel()}",
-                23,
+                27,
                 AppTheme.InkDark,
                 TextAnchor.MiddleCenter,
                 FontStyle.Bold);
+            deckRuleTxt.resizeTextForBestFit = true;
+            deckRuleTxt.resizeTextMinSize = 20;
+            deckRuleTxt.resizeTextMaxSize = 27;
             UiFactory.Stretch(deckRuleTxt.rectTransform, 10f, 0f, 10f, 0f);
 
             // Row 3: Four scannable card-count stat chips.
@@ -2861,7 +2885,7 @@ namespace Playcards4all.UI
             CreateInfoStatChip(body, "Hands", handsTotal, AppTheme.GoldDark, 0.765f, 1.00f);
 
             // Row 4: Player chips with online/offline status dot and host star.
-            Text playersHeader = UiFactory.CreateText("PlayersHeader", body, $"Players ({playerCount}/8)", 21, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text playersHeader = UiFactory.CreateText("PlayersHeader", body, $"Players ({playerCount}/8)", 26, AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
             SetAnchors(playersHeader.rectTransform, 0.01f, 0.24f, 0.99f, 0.33f);
 
             RectTransform playersArea = UiFactory.CreateRect("PlayersGrid", body);
@@ -2904,7 +2928,10 @@ namespace Playcards4all.UI
                     dotImg.raycastTarget = false;
 
                     string label = p.isHost ? $"{p.username} ★" : p.username;
-                    Text pTxt = UiFactory.CreateText("Name", chipBg.transform, label, rows > 1 ? 18 : 21, p.isConnected ? AppTheme.InkDark : AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    Text pTxt = UiFactory.CreateText("Name", chipBg.transform, label, rows > 1 ? 22 : 26, p.isConnected ? AppTheme.InkDark : AppTheme.InkMuted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    pTxt.resizeTextForBestFit = true;
+                    pTxt.resizeTextMinSize = 16;
+                    pTxt.resizeTextMaxSize = rows > 1 ? 22 : 26;
                     UiFactory.Stretch(pTxt.rectTransform, 30f, 0f, 8f, 0f);
                 }
             }
@@ -2918,26 +2945,26 @@ namespace Playcards4all.UI
             Image inner = UiFactory.CreatePanel("Inner", border.transform, Color.white, true);
             UiFactory.Stretch(inner.rectTransform, 3f, 3f, 3f, 3f);
 
-            Text numTxt = UiFactory.CreateText("Value", inner.transform, value.ToString(), 32, accentColor, TextAnchor.MiddleCenter, FontStyle.Bold);
-            SetAnchors(numTxt.rectTransform, 0.04f, 0.36f, 0.96f, 0.96f);
+            Text numTxt = UiFactory.CreateText("Value", inner.transform, value.ToString(), 36, accentColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(numTxt.rectTransform, 0.04f, 0.38f, 0.96f, 0.96f);
 
-            Text lblTxt = UiFactory.CreateText("Label", inner.transform, label, 17, AppTheme.InkMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            SetAnchors(lblTxt.rectTransform, 0.04f, 0.04f, 0.96f, 0.38f);
+            Text lblTxt = UiFactory.CreateText("Label", inner.transform, label, 22, AppTheme.InkMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            SetAnchors(lblTxt.rectTransform, 0.04f, 0.04f, 0.96f, 0.40f);
         }
 
         private void OpenGatherConfirmModal()
         {
-            RectTransform panel = CreateModalPanel("Gather & Shuffle?", 600f, 300f, null, AppTheme.Coral);
+            RectTransform panel = CreateModalPanel("Gather & Shuffle?", 620f, 320f, null, AppTheme.Coral);
             RectTransform body = CreateModalBody(panel);
 
-            Text desc = UiFactory.CreateText("GatherDesc", body, "Collect every card from all hands, table, and discard back into the deck?", 24, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Text desc = UiFactory.CreateText("GatherDesc", body, "Collect every card from all hands, table, and discard back into the deck?", 28, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(desc.rectTransform, 0.02f, 0.50f, 0.98f, 0.98f);
 
-            Button cancelBtn = UiFactory.CreateButton("CancelGather", body, "Cancel", AppTheme.Grey, AppTheme.InkDark, 26);
+            Button cancelBtn = UiFactory.CreateButton("CancelGather", body, "Cancel", AppTheme.Grey, AppTheme.InkDark, 30);
             SetAnchors((RectTransform)cancelBtn.transform, 0f, 0.02f, 0.47f, 0.44f);
             cancelBtn.onClick.AddListener(CloseModal);
 
-            Button yesBtn = UiFactory.CreateButton("ConfirmGather", body, "Reset Round", AppTheme.Red, Color.white, 26);
+            Button yesBtn = UiFactory.CreateButton("ConfirmGather", body, "Reset Round", AppTheme.Red, Color.white, 30);
             SetAnchors((RectTransform)yesBtn.transform, 0.53f, 0.02f, 1f, 0.44f);
             yesBtn.onClick.AddListener(() =>
             {
@@ -2957,17 +2984,17 @@ namespace Playcards4all.UI
             string cancelLabel = isHostView ? "Cancel" : "Stay";
             string confirmLabel = isHostView ? "End Room" : "Leave";
 
-            RectTransform panel = CreateModalPanel(title, 600f, 300f, null, AppTheme.Red);
+            RectTransform panel = CreateModalPanel(title, 620f, 320f, null, AppTheme.Red);
             RectTransform body = CreateModalBody(panel);
 
-            Text desc = UiFactory.CreateText("LeaveDesc", body, message, 24, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Text desc = UiFactory.CreateText("LeaveDesc", body, message, 28, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
             SetAnchors(desc.rectTransform, 0.02f, 0.50f, 0.98f, 0.98f);
 
-            Button cancelBtn = UiFactory.CreateButton("CancelLeave", body, cancelLabel, AppTheme.Grey, AppTheme.InkDark, 26);
+            Button cancelBtn = UiFactory.CreateButton("CancelLeave", body, cancelLabel, AppTheme.Grey, AppTheme.InkDark, 30);
             SetAnchors((RectTransform)cancelBtn.transform, 0f, 0.02f, 0.47f, 0.44f);
             cancelBtn.onClick.AddListener(CloseModal);
 
-            Button confirmBtn = UiFactory.CreateButton("ConfirmLeave", body, confirmLabel, AppTheme.Red, Color.white, 26);
+            Button confirmBtn = UiFactory.CreateButton("ConfirmLeave", body, confirmLabel, AppTheme.Red, Color.white, 30);
             SetAnchors((RectTransform)confirmBtn.transform, 0.53f, 0.02f, 1f, 0.44f);
             confirmBtn.onClick.AddListener(() =>
             {
@@ -2983,7 +3010,7 @@ namespace Playcards4all.UI
         {
             bool isHostView = _activeGuestView == null;
             string cardWord = handCount == 1 ? "card" : "cards";
-            RectTransform panel = CreateModalPanel($"{targetName}  •  {handCount} {cardWord}", 600f, isHostView ? 320f : 260f, null, AppTheme.Blue);
+            RectTransform panel = CreateModalPanel($"{targetName}  •  {handCount} {cardWord}", 620f, isHostView ? 330f : 270f, null, AppTheme.Blue);
             RectTransform body = CreateModalBody(panel);
 
             bool canRequest = handCount > 0;
@@ -2993,7 +3020,7 @@ namespace Playcards4all.UI
                 canRequest ? "Request Random Card" : "No Cards in Hand",
                 canRequest ? AppTheme.Blue : AppTheme.Grey,
                 canRequest ? Color.white : AppTheme.InkMuted,
-                26);
+                30);
             SetAnchors((RectTransform)requestBtn.transform, 0f, isHostView ? 0.54f : 0.14f, 1f, isHostView ? 0.98f : 0.86f);
             requestBtn.interactable = canRequest;
             requestBtn.onClick.AddListener(() =>
@@ -3009,7 +3036,7 @@ namespace Playcards4all.UI
 
             if (isHostView)
             {
-                Button kickBtn = UiFactory.CreateButton("KickPlayer", body, "Remove Player", AppTheme.Red, Color.white, 26);
+                Button kickBtn = UiFactory.CreateButton("KickPlayer", body, "Remove Player", AppTheme.Red, Color.white, 30);
                 SetAnchors((RectTransform)kickBtn.transform, 0f, 0.02f, 1f, 0.46f);
                 kickBtn.onClick.AddListener(() =>
                 {
@@ -3021,24 +3048,24 @@ namespace Playcards4all.UI
 
         private void OpenKickConfirmModal(string targetPlayerId, string targetName)
         {
-            RectTransform panel = CreateModalPanel($"Remove {targetName}?", 600f, 300f, null, AppTheme.Red);
+            RectTransform panel = CreateModalPanel($"Remove {targetName}?", 620f, 320f, null, AppTheme.Red);
             RectTransform body = CreateModalBody(panel);
 
             Text desc = UiFactory.CreateText(
                 "KickDesc",
                 body,
                 $"{targetName}'s hand cards will be placed face-down on the table.",
-                24,
+                28,
                 AppTheme.InkDark,
                 TextAnchor.MiddleCenter,
                 FontStyle.Bold);
             SetAnchors(desc.rectTransform, 0.02f, 0.50f, 0.98f, 0.98f);
 
-            Button cancelBtn = UiFactory.CreateButton("CancelKick", body, "Cancel", AppTheme.Grey, AppTheme.InkDark, 26);
+            Button cancelBtn = UiFactory.CreateButton("CancelKick", body, "Cancel", AppTheme.Grey, AppTheme.InkDark, 30);
             SetAnchors((RectTransform)cancelBtn.transform, 0f, 0.02f, 0.47f, 0.44f);
             cancelBtn.onClick.AddListener(CloseModal);
 
-            Button confirmBtn = UiFactory.CreateButton("ConfirmKick", body, "Remove", AppTheme.Red, Color.white, 26);
+            Button confirmBtn = UiFactory.CreateButton("ConfirmKick", body, "Remove", AppTheme.Red, Color.white, 30);
             SetAnchors((RectTransform)confirmBtn.transform, 0.53f, 0.02f, 1f, 0.44f);
             confirmBtn.onClick.AddListener(() =>
             {
@@ -3053,20 +3080,20 @@ namespace Playcards4all.UI
 
         private void OpenIncomingRequestModal(PendingRequestDto req)
         {
-            RectTransform panel = CreateModalPanel("Card Request", 620f, 305f, null, AppTheme.GoldDark);
+            RectTransform panel = CreateModalPanel("Card Request", 640f, 325f, null, AppTheme.GoldDark);
             RectTransform body = CreateModalBody(panel);
 
             Text desc = UiFactory.CreateText(
                 "RequestDesc",
                 body,
                 $"{req.requesterUsername} is asking for 1 random card from your hand.",
-                25,
+                29,
                 AppTheme.InkDark,
                 TextAnchor.MiddleCenter,
                 FontStyle.Bold);
             SetAnchors(desc.rectTransform, 0.02f, 0.50f, 0.98f, 0.98f);
 
-            Button noBtn = UiFactory.CreateButton("DeclineReq", body, "Decline", AppTheme.Grey, AppTheme.InkDark, 26);
+            Button noBtn = UiFactory.CreateButton("DeclineReq", body, "Decline", AppTheme.Grey, AppTheme.InkDark, 30);
             SetAnchors((RectTransform)noBtn.transform, 0f, 0.02f, 0.47f, 0.44f);
             noBtn.onClick.AddListener(() =>
             {
@@ -3080,7 +3107,7 @@ namespace Playcards4all.UI
                 });
             });
 
-            Button yesBtn = UiFactory.CreateButton("AcceptReq", body, "Give Card", AppTheme.Green, Color.white, 26);
+            Button yesBtn = UiFactory.CreateButton("AcceptReq", body, "Give Card", AppTheme.Green, Color.white, 30);
             SetAnchors((RectTransform)yesBtn.transform, 0.53f, 0.02f, 1f, 0.44f);
             yesBtn.onClick.AddListener(() =>
             {
@@ -3165,9 +3192,9 @@ namespace Playcards4all.UI
                     topBadge.rectTransform.anchorMin = new Vector2(0.5f, 1f);
                     topBadge.rectTransform.anchorMax = new Vector2(0.5f, 1f);
                     topBadge.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                    topBadge.rectTransform.sizeDelta = new Vector2(76f, 28f);
+                    topBadge.rectTransform.sizeDelta = new Vector2(88f, 32f);
                     topBadge.rectTransform.anchoredPosition = new Vector2(0f, 4f);
-                    Text topTxt = UiFactory.CreateText("TopTxt", topBadge.transform, "TOP", 17, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Text topTxt = UiFactory.CreateText("TopTxt", topBadge.transform, "TOP", 21, AppTheme.InkDark, TextAnchor.MiddleCenter, FontStyle.Bold);
                     UiFactory.Stretch(topTxt.rectTransform);
                 }
 
@@ -3185,7 +3212,7 @@ namespace Playcards4all.UI
                 "DiscardFooter",
                 body,
                 "Tap a card to take  •  Visible to table",
-                21,
+                26,
                 AppTheme.InkMuted,
                 TextAnchor.MiddleCenter,
                 FontStyle.Bold);
@@ -3255,7 +3282,10 @@ namespace Playcards4all.UI
             headerBand.rectTransform.anchoredPosition = new Vector2(0f, -14f);
             headerBand.rectTransform.sizeDelta = new Vector2(-28f, 78f);
 
-            Text titleText = UiFactory.CreateText("Title", headerBand.transform, title, 28, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Text titleText = UiFactory.CreateText("Title", headerBand.transform, title, 33, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            titleText.resizeTextForBestFit = true;
+            titleText.resizeTextMinSize = 24;
+            titleText.resizeTextMaxSize = 33;
             UiFactory.Stretch(titleText.rectTransform, 64f, 0f, 64f, 0f);
 
             // Explicit top-right close button inside the header band.

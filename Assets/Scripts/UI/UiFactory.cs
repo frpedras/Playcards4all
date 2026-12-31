@@ -265,9 +265,9 @@ namespace Playcards4all.UI
                 : (isRed ? AppTheme.SuitRed : AppTheme.SuitBlack);
 
             string rankLabel = CardData.GetRankLabel(cardData.Rank);
-            int cornerSize = Mathf.Max(14, Mathf.RoundToInt(size.y * 0.17f));
-            float indexColumnX = size.x * 0.19f;
-            float topInsetY = size.y * 0.055f;
+            int cornerSize = Mathf.Max(16, Mathf.RoundToInt(size.y * 0.19f));
+            float indexColumnX = size.x * 0.195f;
+            float topInsetY = size.y * 0.05f;
 
             // Classic playing-card corner index: Rank + small Suit stacked vertically on the top-left
             // so tightly fanned cards never clip the suit symbol behind their right neighbor.
@@ -276,7 +276,7 @@ namespace Playcards4all.UI
             topRank.rectTransform.anchorMax = new Vector2(0f, 1f);
             topRank.rectTransform.pivot = new Vector2(0.5f, 1f);
             topRank.rectTransform.anchoredPosition = new Vector2(indexColumnX, -topInsetY);
-            topRank.rectTransform.sizeDelta = new Vector2(size.x * 0.36f, cornerSize * 1.3f);
+            topRank.rectTransform.sizeDelta = new Vector2(size.x * 0.38f, cornerSize * 1.3f);
 
             RectTransform topSuitRt = CreateRect("TopSuit", rt);
             var topSuitImg = topSuitRt.gameObject.AddComponent<Image>();
@@ -286,7 +286,7 @@ namespace Playcards4all.UI
             topSuitRt.anchorMin = new Vector2(0f, 1f);
             topSuitRt.anchorMax = new Vector2(0f, 1f);
             topSuitRt.pivot = new Vector2(0.5f, 1f);
-            float smallSuit = size.x * 0.21f;
+            float smallSuit = size.x * 0.22f;
             topSuitRt.sizeDelta = new Vector2(smallSuit, smallSuit);
             topSuitRt.anchoredPosition = new Vector2(indexColumnX, -(topInsetY + (cornerSize * 1.12f)));
 
